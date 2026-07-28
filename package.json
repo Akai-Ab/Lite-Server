@@ -1,0 +1,21 @@
+{
+  "name": "lite-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A modern, lightweight, self-hosted file management platform",
+  "author": "Abdurrahman",
+  "license": "MIT",
+  "scripts": {
+    "dev": "pnpm --parallel -r run dev",
+    "build": "pnpm -r run build",
+    "start": "pnpm --filter @lite-server/server run start",
+    "test": "pnpm -r run test",
+    "lint": "pnpm -r run lint",
+    "clean": "pnpm -r run clean",
+    "typecheck": "pnpm -r run typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

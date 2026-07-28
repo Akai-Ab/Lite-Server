@@ -1,0 +1,14 @@
+{
+  "host": "0.0.0.0",
+  "port": 3000,
+  "dataDir": "./data",
+  "logLevel": "info",
+  "corsOrigins": [],
+  "sessionMaxAge": 86400,
+  "uploadChunkSize": 1048576,
+  "uploadMaxSize": 16106127360,
+  "maxConcurrentUploads": 10,
+  "rateLimitMax": 1000,
+  "rateLimitWindow": 60000,
+  "tlsEnabled": false
+}
