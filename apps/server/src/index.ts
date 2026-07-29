@@ -33,7 +33,7 @@ async function main(): Promise<void> {
 
   const dataDir = path.resolve(__dirname, '..', config.dataDir);
   fs.mkdirSync(dataDir, { recursive: true });
-  fs.mkdirSync(path.join(dataDir, 'storage', 'uploads', '.trash'), { recursive: true });
+  fs.mkdirSync(path.join(dataDir, 'storage', '.trash'), { recursive: true });
 
   const core = new Core(dataDir);
   const auth = new AuthManager(config.sessionMaxAge);

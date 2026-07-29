@@ -217,11 +217,11 @@ export async function registerApiRoutes(
       return reply.status(400).send(error('MISSING_PATH', 'Path is required'));
     }
     try {
-      const trashPath = `/uploads/.trash/${crypto.randomUUID()}_${path.posix.basename(filePath)}`;
+      const trashPath = `/.trash/${crypto.randomUUID()}_${path.posix.basename(filePath)}`;
       const { driver, relativePath } = vfs.getMount(filePath);
-      const trashFullPath = path.resolve(dataDir, '..', 'data', 'storage', 'uploads', '.trash');
+      const trashFullPath = path.resolve(dataDir, '..', 'data', 'storage', '.trash');
       await fsp.mkdir(trashFullPath, { recursive: true });
-      await driver.rename(relativePath, path.join(trashFullPath, path.posix.basename(trashPath)).replace(path.resolve(dataDir, '..', 'data', 'storage'), ''));
+      await driver.rename(relativePath, path.join('.trash', path.posix.basename(trashPath)));
       core.addToTrash(filePath, trashPath, result.user.id);
       core.logAudit(result.user.id, 'delete', 'file', filePath, undefined, request.ip, request.headers['user-agent']);
       return success({ message: 'Moved to trash' });
@@ -238,13 +238,13 @@ export async function registerApiRoutes(
       return reply.status(400).send(error('INVALID_INPUT', 'paths array is required'));
     }
     try {
-      const trashDir = path.resolve(dataDir, '..', 'data', 'storage', 'uploads', '.trash');
+      const trashDir = path.resolve(dataDir, '..', 'data', 'storage', '.trash');
       await fsp.mkdir(trashDir, { recursive: true });
       for (const filePath of body.paths) {
-        const trashPath = `/uploads/.trash/${crypto.randomUUID()}_${path.posix.basename(filePath)}`;
+        const trashPath = `/.trash/${crypto.randomUUID()}_${path.posix.basename(filePath)}`;
         const { driver, relativePath } = vfs.getMount(filePath);
         const trashDest = path.join('.trash', path.posix.basename(trashPath));
-        await driver.rename(relativePath, path.join('uploads', trashDest));
+        await driver.rename(relativePath, trashDest);
         core.addToTrash(filePath, trashPath, result.user.id);
       }
       core.logAudit(result.user.id, 'delete', 'files', 'bulk', { count: body.paths.length }, request.ip, request.headers['user-agent']);
@@ -438,7 +438,7 @@ export async function registerApiRoutes(
       return reply.status(404).send(error('NOT_FOUND', 'Trash item not found'));
     }
     try {
-      const trashDest = path.resolve(dataDir, '..', 'data', 'storage', 'uploads', '.trash', path.posix.basename(item.trash_path));
+      const trashDest = path.resolve(dataDir, '..', 'data', 'storage', '.trash', path.posix.basename(item.trash_path));
       const origDest = path.resolve(dataDir, '..', 'data', 'storage', item.original_path.replace(/^\//, ''));
       await fsp.mkdir(path.dirname(origDest), { recursive: true });
       await fsp.rename(trashDest, origDest);
@@ -458,7 +458,7 @@ export async function registerApiRoutes(
     if (!item) {
       return reply.status(404).send(error('NOT_FOUND', 'Trash item not found'));
     }
-    const trashPath = path.resolve(dataDir, '..', 'data', 'storage', 'uploads', '.trash', path.posix.basename(item.trash_path));
+    const trashPath = path.resolve(dataDir, '..', 'data', 'storage', '.trash', path.posix.basename(item.trash_path));
     try {
       await fsp.rm(trashPath, { recursive: true, force: true });
     } catch {

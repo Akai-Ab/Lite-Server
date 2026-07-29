@@ -2,6 +2,7 @@ node_modules/
 dist/
 *.db
 apps/server/data/
+apps/web/src/*.js
 .env
 .DS_Store
 *.log
