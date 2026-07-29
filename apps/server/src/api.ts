@@ -46,6 +46,21 @@ async function authenticate(
   return { user, session };
 }
 
+async function requireAdmin(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  auth: AuthService,
+  core: Core,
+): Promise<{ user: User; session: ReturnType<typeof auth.getSession> } | null> {
+  const result = await authenticate(request, reply, auth, core);
+  if (!result) return null;
+  if (result.user.role !== 'admin') {
+    reply.status(403).send(error('FORBIDDEN', 'Admin access required'));
+    return null;
+  }
+  return result;
+}
+
 export async function registerApiRoutes(
   app: FastifyInstance,
   auth: AuthManager,
@@ -149,16 +164,22 @@ export async function registerApiRoutes(
       core.logAudit(result.user.id, 'download', 'folder', folderPath, undefined, request.ip, request.headers['user-agent']);
 
       archive.pipe(reply.raw);
-      const entries = await vfs.list(folderPath);
-      for (const entry of entries) {
-        const fullPath = `${folderPath}/${entry.name}`;
-        if (entry.type === 'directory') {
-          archive.directory(entry.name, false);
-        } else {
-          const data = await vfs.read(fullPath);
-          archive.append(data, { name: entry.name });
+
+      async function addToArchive(vPath: string, arcPrefix: string) {
+        const entries = await vfs.list(vPath);
+        for (const entry of entries) {
+          const fullPath = `${vPath}/${entry.name}`;
+          const arcName = arcPrefix ? `${arcPrefix}/${entry.name}` : entry.name;
+          if (entry.type === 'directory') {
+            archive.append('', { name: `${arcName}/` });
+            await addToArchive(fullPath, arcName);
+          } else {
+            const data = await vfs.read(fullPath);
+            archive.append(data, { name: arcName });
+          }
         }
       }
+      await addToArchive(folderPath, '');
       await archive.finalize();
       return;
     } catch (err) {
@@ -176,7 +197,7 @@ export async function registerApiRoutes(
       if (!data) {
         return reply.status(400).send(error('NO_FILE', 'No file provided'));
       }
-      const fileName = data.filename;
+      const fileName = data.filename.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/^\.+/, '').slice(0, 255) || 'unnamed';
       const destPath = queryPath.endsWith('/') ? `${queryPath}${fileName}` : `${queryPath}/${fileName}`;
       const buffer = await data.toBuffer();
       await vfs.write(destPath, buffer);
@@ -197,7 +218,7 @@ export async function registerApiRoutes(
     }
     try {
       const trashPath = `/uploads/.trash/${crypto.randomUUID()}_${path.posix.basename(filePath)}`;
-      const { driver, relativePath } = (vfs as unknown as { getMount(p: string): { driver: { rename(o: string, n: string): Promise<void> }; relativePath: string } }).getMount(filePath);
+      const { driver, relativePath } = vfs.getMount(filePath);
       const trashFullPath = path.resolve(dataDir, '..', 'data', 'storage', 'uploads', '.trash');
       await fsp.mkdir(trashFullPath, { recursive: true });
       await driver.rename(relativePath, path.join(trashFullPath, path.posix.basename(trashPath)).replace(path.resolve(dataDir, '..', 'data', 'storage'), ''));
@@ -221,7 +242,7 @@ export async function registerApiRoutes(
       await fsp.mkdir(trashDir, { recursive: true });
       for (const filePath of body.paths) {
         const trashPath = `/uploads/.trash/${crypto.randomUUID()}_${path.posix.basename(filePath)}`;
-        const { driver, relativePath } = (vfs as unknown as { getMount(p: string): { driver: { rename(o: string, n: string): Promise<void> }; relativePath: string } }).getMount(filePath);
+        const { driver, relativePath } = vfs.getMount(filePath);
         const trashDest = path.join('.trash', path.posix.basename(trashPath));
         await driver.rename(relativePath, path.join('uploads', trashDest));
         core.addToTrash(filePath, trashPath, result.user.id);
@@ -343,14 +364,14 @@ export async function registerApiRoutes(
   });
 
   app.get('/api/users', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const users = core.getAllUsers().map(({ password_hash, mfa_secret, ...u }) => u);
     return success(users);
   });
 
   app.post('/api/users', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const parsed = CreateUserInputSchema.safeParse(request.body);
     if (!parsed.success) {
@@ -369,7 +390,7 @@ export async function registerApiRoutes(
   });
 
   app.delete('/api/users/:id', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const { id } = request.params as { id: string };
     const user = core.getUserById(id);
@@ -382,7 +403,7 @@ export async function registerApiRoutes(
   });
 
   app.post('/api/users/:id/password', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const { id } = request.params as { id: string };
     const parsed = ChangePasswordInputSchema.safeParse(request.body);
@@ -400,13 +421,13 @@ export async function registerApiRoutes(
   });
 
   app.get('/api/trash', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     return success(core.getAllTrash());
   });
 
   app.post('/api/trash/restore', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const body = request.body as { id?: string } | undefined;
     if (!body?.id) {
@@ -430,7 +451,7 @@ export async function registerApiRoutes(
   });
 
   app.delete('/api/trash/:id', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const { id } = request.params as { id: string };
     const item = core.getTrashById(id);
@@ -449,7 +470,7 @@ export async function registerApiRoutes(
   });
 
   app.delete('/api/trash', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const items = core.getAllTrash();
     const trashDir = path.resolve(dataDir, '..', 'data', 'storage', 'uploads', '.trash');
@@ -466,13 +487,13 @@ export async function registerApiRoutes(
   });
 
   app.get('/api/audit', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     return success(core.getAuditLogs());
   });
 
   app.delete('/api/audit', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     core.clearAuditLogs();
     core.logAudit(result.user.id, 'admin_action', 'audit', undefined, { action: 'clear' }, request.ip, request.headers['user-agent']);
@@ -486,12 +507,13 @@ export async function registerApiRoutes(
     if (!parsed.success) {
       return reply.status(400).send(error('INVALID_INPUT', 'Invalid input', parsed.error.issues));
     }
-    const { virtual_path, password, expires_at, max_downloads } = parsed.data;
+    const { virtual_path, expires_at, max_downloads } = parsed.data;
     const exists = await vfs.exists(virtual_path);
     if (!exists) {
       return reply.status(404).send(error('NOT_FOUND', 'File not found'));
     }
-    const share = core.createShare(virtual_path, result.user.id, password, expires_at, max_downloads);
+    const passwordHash = parsed.data.password ? await auth.hashPassword(parsed.data.password) : undefined;
+    const share = core.createShare(virtual_path, result.user.id, passwordHash, expires_at, max_downloads);
     core.logAudit(result.user.id, 'share', 'share', share.id, { path: virtual_path }, request.ip, request.headers['user-agent']);
     return success(share);
   });
@@ -549,8 +571,14 @@ export async function registerApiRoutes(
       return reply.status(410).send(error('LIMIT_REACHED', 'Download limit reached'));
     }
     const queryPassword = (request.query as Record<string, string>).password;
-    if (share.password && queryPassword !== share.password) {
-      return reply.status(403).send(error('PASSWORD_REQUIRED', 'Invalid or missing password'));
+    if (share.password) {
+      if (!queryPassword) {
+        return reply.status(403).send(error('PASSWORD_REQUIRED', 'Password is required'));
+      }
+      const valid = await auth.verifyPassword(queryPassword, share.password);
+      if (!valid) {
+        return reply.status(403).send(error('PASSWORD_REQUIRED', 'Invalid password'));
+      }
     }
     try {
       const fileName = path.posix.basename(share.virtual_path);
@@ -564,14 +592,14 @@ export async function registerApiRoutes(
   });
 
   app.get('/api/users/:id/quota', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const { id } = request.params as { id: string };
     return success(core.getUserQuota(id));
   });
 
   app.post('/api/users/:id/quota', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const { id } = request.params as { id: string };
     const body = request.body as { quota_bytes?: number } | undefined;
@@ -584,13 +612,13 @@ export async function registerApiRoutes(
   });
 
   app.get('/api/groups', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     return success(core.getAllGroups());
   });
 
   app.post('/api/groups', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const body = request.body as { name?: string; description?: string } | undefined;
     if (!body?.name) {
@@ -602,7 +630,7 @@ export async function registerApiRoutes(
   });
 
   app.delete('/api/groups/:id', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const { id } = request.params as { id: string };
     const group = core.getGroupById(id);
@@ -615,14 +643,14 @@ export async function registerApiRoutes(
   });
 
   app.get('/api/groups/:id/members', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const { id } = request.params as { id: string };
     return success(core.getGroupMembers(id));
   });
 
   app.post('/api/groups/:id/members', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const { id } = request.params as { id: string };
     const body = request.body as { user_id?: string } | undefined;
@@ -635,7 +663,7 @@ export async function registerApiRoutes(
   });
 
   app.delete('/api/groups/:id/members/:userId', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const { id, userId } = request.params as { id: string; userId: string };
     core.removeGroupMember(id, userId);
@@ -644,14 +672,14 @@ export async function registerApiRoutes(
   });
 
   app.get('/api/acl', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const queryPath = (request.query as Record<string, string>).path || '/';
     return success(core.getAclByPath(queryPath));
   });
 
   app.post('/api/acl', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const body = request.body as {
       virtual_path?: string;
@@ -668,7 +696,7 @@ export async function registerApiRoutes(
   });
 
   app.delete('/api/acl/:id', async (request, reply) => {
-    const result = await authenticate(request, reply, auth, core);
+    const result = await requireAdmin(request, reply, auth, core);
     if (!result) return;
     const { id } = request.params as { id: string };
     core.deleteAcl(id);

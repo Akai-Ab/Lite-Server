@@ -102,8 +102,15 @@ function ToastContainer({ toasts }) {
 function LoginPage({ saveAuth, addToast }) {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [loading, setLoading] = useState(false);
     const login = async () => {
+        setLoading(true);
         try {
+            if (!username.trim() || !password.trim()) {
+                addToast('error', 'Please enter both username and password');
+                setLoading(false);
+                return;
+            }
             const res = await fetch(`${API}/api/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -111,27 +118,39 @@ function LoginPage({ saveAuth, addToast }) {
             });
             const json = await res.json();
             if (!json.success) {
-                addToast('error', json.error?.message || 'Login failed');
+                addToast('error', json.error?.message || 'Invalid credentials');
+                setLoading(false);
                 return;
             }
             saveAuth(json.data.token, json.data.user);
-            addToast('success', 'Welcome back!');
+            addToast('success', 'Welcome back, ' + json.data.user.username + '!');
         }
         catch {
-            addToast('error', 'Network error');
+            addToast('error', 'Unable to connect to server');
+        }
+        finally {
+            setLoading(false);
         }
     };
-    return (_jsx("div", { className: "lite-login-page", children: _jsxs("div", { className: "lite-login-box", children: [_jsx("div", { className: "lite-login-title", children: "Lite-Server" }), _jsx("div", { className: "lite-login-sub", children: "Self-hosted file management" }), _jsxs("div", { className: "lite-form-group", children: [_jsx("label", { className: "lite-form-label", children: "Username" }), _jsx("input", { className: "lite-form-input", value: username, onChange: e => setUsername(e.target.value), onKeyDown: e => e.key === 'Enter' && login(), autoFocus: true })] }), _jsxs("div", { className: "lite-form-group", children: [_jsx("label", { className: "lite-form-label", children: "Password" }), _jsx("input", { className: "lite-form-input", type: "password", value: password, onChange: e => setPassword(e.target.value), onKeyDown: e => e.key === 'Enter' && login() })] }), _jsx("button", { className: "lite-btn lite-btn-primary", style: { width: '100%', marginTop: 8 }, onClick: login, children: "Sign In" })] }) }));
+    return (_jsxs("div", { className: "lite-login-page", children: [_jsxs("div", { className: "lite-login-bg-shapes", children: [_jsx("div", { className: "lite-login-shape" }), _jsx("div", { className: "lite-login-shape" }), _jsx("div", { className: "lite-login-shape" }), _jsx("div", { className: "lite-login-shape" })] }), _jsxs("div", { className: "lite-login-box", children: [_jsx("div", { className: "lite-login-logo", children: '\u{26A1}' }), _jsx("div", { className: "lite-login-title", children: "Lite-Server" }), _jsx("div", { className: "lite-login-sub", children: "Self-hosted file management platform" }), _jsxs("div", { className: "lite-login-group", children: [_jsx("span", { className: "lite-login-icon", children: '\u{1F464}' }), _jsx("input", { className: "lite-login-input", placeholder: "Username", value: username, onChange: e => setUsername(e.target.value), onKeyDown: e => e.key === 'Enter' && login(), autoFocus: true, disabled: loading })] }), _jsxs("div", { className: "lite-login-group", children: [_jsx("span", { className: "lite-login-icon", children: '\u{1F512}' }), _jsx("input", { className: "lite-login-input", type: "password", placeholder: "Password", value: password, onChange: e => setPassword(e.target.value), onKeyDown: e => e.key === 'Enter' && login(), disabled: loading })] }), _jsx("button", { className: "lite-login-btn", onClick: login, disabled: loading || !username || !password, children: loading ? _jsxs(_Fragment, { children: [_jsx("span", { className: "lite-login-spinner" }), " Signing in..."] }) : 'Sign In' }), _jsxs("div", { className: "lite-login-hint", children: ["Default credentials:", _jsx("br", {}), _jsx("strong", { children: "admin" }), " / ", _jsx("strong", { children: "admin" })] })] })] }));
 }
 function Header({ user, theme, setTheme, clearAuth, addToast }) {
-    return (_jsxs("header", { className: "lite-header", children: [_jsx("div", { className: "lite-header-left", children: _jsx("span", { className: "lite-logo", children: "Lite-Server" }) }), _jsxs("div", { className: "lite-header-right", children: [_jsx("span", { style: { fontSize: 13, color: 'var(--text-secondary)' }, children: user.username }), _jsx("button", { className: "lite-btn-icon", onClick: () => setTheme(theme === 'light' ? 'dark' : 'light'), title: "Toggle theme", children: theme === 'light' ? '\u{1F319}' : '\u{2600}' }), _jsx("button", { className: "lite-btn lite-btn-sm", onClick: () => { clearAuth(); addToast('info', 'Logged out'); }, children: "Logout" })] })] }));
+    return (_jsxs("header", { className: "lite-header", children: [_jsxs("div", { className: "lite-header-left", children: [_jsx("span", { className: "lite-logo", children: "Lite-Server" }), _jsx("span", { className: "lite-header-badge", children: "v1.0" })] }), _jsxs("div", { className: "lite-header-right", children: [_jsx("button", { className: "lite-btn-icon", onClick: () => setTheme(theme === 'light' ? 'dark' : 'light'), title: theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode', children: theme === 'light' ? '\u{263E}' : '\u{2600}' }), _jsxs("div", { className: "lite-header-user", children: [_jsx("div", { className: "lite-header-avatar", children: user.username.charAt(0).toUpperCase() }), _jsxs("div", { children: [_jsx("div", { className: "lite-header-name", children: user.username }), _jsx("div", { className: "lite-header-role", children: user.role })] })] }), _jsxs("button", { className: "lite-btn lite-btn-sm lite-btn-ghost", onClick: () => { clearAuth(); addToast('info', 'You have been logged out'); }, children: ['\u{2192}', " Logout"] })] })] }));
 }
 function MainApp({ token, user, addToast, clearAuth }) {
     const [view, setView] = useState('files');
     return (_jsxs("div", { className: "lite-main", children: [_jsx(Sidebar, { view: view, setView: setView, user: user }), _jsx("div", { className: "lite-content", children: view === 'files' ? (_jsx(FileExplorer, { token: token, addToast: addToast, clearAuth: clearAuth })) : (_jsx(AdminPanel, { token: token, addToast: addToast })) })] }));
 }
 function Sidebar({ view, setView, user }) {
-    return (_jsxs("div", { className: "lite-sidebar", children: [_jsx("div", { className: "lite-sidebar-title", children: "Navigation" }), _jsxs("button", { className: `lite-sidebar-item ${view === 'files' ? 'active' : ''}`, onClick: () => setView('files'), children: [_jsx("span", { children: '\u{1F4C2}' }), " Files"] }), user.role === 'admin' && (_jsxs("button", { className: `lite-sidebar-item ${view === 'admin' ? 'active' : ''}`, onClick: () => setView('admin'), children: [_jsx("span", { children: '\u{2699}' }), " Admin Console"] }))] }));
+    const [stats, setStats] = useState(null);
+    useEffect(() => {
+        const token = localStorage.getItem('ar-web-token');
+        fetch(`${API}/metrics`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }).then(r => r.json()).then(d => {
+            if (d.success)
+                setStats(d.data);
+        }).catch(() => { });
+    }, []);
+    return (_jsxs("div", { className: "lite-sidebar", children: [_jsxs("div", { className: "lite-sidebar-section", children: [_jsx("div", { className: "lite-sidebar-title", children: "Navigation" }), _jsxs("button", { className: `lite-sidebar-item ${view === 'files' ? 'active' : ''}`, onClick: () => setView('files'), children: [_jsx("span", { className: "lite-sidebar-icon", children: '\u{1F4C1}' }), " File Explorer"] }), user.role === 'admin' && (_jsxs("button", { className: `lite-sidebar-item ${view === 'admin' ? 'active' : ''}`, onClick: () => setView('admin'), children: [_jsx("span", { className: "lite-sidebar-icon", children: '\u{2699}' }), " Admin Console"] }))] }), stats && (_jsxs("div", { className: "lite-sidebar-stats", children: [_jsx("div", { className: "lite-sidebar-title", children: "System Stats" }), _jsxs("div", { className: "lite-stats-row", children: [_jsx("span", { children: "Users" }), _jsx("span", { children: stats.userCount })] }), _jsxs("div", { className: "lite-stats-row", children: [_jsx("span", { children: "Active Shares" }), _jsx("span", { children: stats.shareCount })] }), _jsxs("div", { className: "lite-stats-row", children: [_jsx("span", { children: "Trash Items" }), _jsx("span", { children: stats.trashCount })] }), _jsxs("div", { className: "lite-stats-row", children: [_jsx("span", { children: "Audit Entries" }), _jsx("span", { children: stats.auditCount })] })] }))] }));
 }
 function FileExplorer({ token, addToast, clearAuth }) {
     const [currentPath, setCurrentPath] = useState('/');
@@ -284,12 +303,11 @@ function FileExplorer({ token, addToast, clearAuth }) {
     const handlePaste = async () => {
         if (!clipboard)
             return;
-        if (clipboard.action === 'copy') {
-            await apiCall('POST', `${API}/api/files/copy`, { sources: clipboard.sources, destination: currentPath });
-        }
-        else {
-            await apiCall('POST', `${API}/api/files/move`, { sources: clipboard.sources, destination: currentPath });
-        }
+        const data = clipboard.action === 'copy'
+            ? await apiCall('POST', `${API}/api/files/copy`, { sources: clipboard.sources, destination: currentPath })
+            : await apiCall('POST', `${API}/api/files/move`, { sources: clipboard.sources, destination: currentPath });
+        if (!data)
+            return;
         addToast('success', 'Done');
         setClipboard(null);
         loadFiles(currentPath);
@@ -357,24 +375,20 @@ function FileExplorer({ token, addToast, clearAuth }) {
             await handleFileUpload(e.dataTransfer.files);
         }
     }, [currentPath, token]);
-    return (_jsxs(_Fragment, { children: [_jsxs("div", { className: "lite-toolbar", children: [_jsxs("button", { className: "lite-btn lite-btn-sm", onClick: () => { setSelected(new Set()); loadFiles(currentPath); }, children: ['\u{1F504}', " Refresh"] }), _jsxs("button", { className: "lite-btn lite-btn-sm lite-btn-primary", onClick: () => setModal({ type: 'mkdir' }), children: ['\u{1F4C1}', "+ New Folder"] }), _jsxs("label", { className: "lite-btn lite-btn-sm", style: { cursor: 'pointer' }, children: ['\u{2B07}', " Upload", _jsx("input", { type: "file", multiple: true, style: { display: 'none' }, onChange: e => e.target.files && handleFileUpload(e.target.files) })] }), _jsxs("label", { className: "lite-btn lite-btn-sm", style: { cursor: 'pointer' }, children: ['\u{1F4C2}', " Upload Folder", _jsx("input", { type: "file", ...{ webkitdirectory: '' }, multiple: true, style: { display: 'none' }, onChange: e => e.target.files && handleFileUpload(e.target.files) })] }), selected.size > 0 && (_jsxs(_Fragment, { children: [_jsx("span", { className: "lite-toolbar-separator" }), _jsxs("span", { style: { fontSize: 12, color: 'var(--text-secondary)' }, children: [selected.size, " selected"] }), _jsxs("button", { className: "lite-btn lite-btn-sm", onClick: () => {
-                                    const item = files.find(f => f.virtual_path === Array.from(selected)[0]);
-                                    if (item)
-                                        handleDownload(item.virtual_path, item.type === 'directory');
-                                    else
-                                        Array.from(selected).forEach(s => {
-                                            const f = files.find(x => x.virtual_path === s);
-                                            if (f)
-                                                handleDownload(f.virtual_path, f.type === 'directory');
-                                        });
-                                }, children: ['\u{2B07}', " Download"] }), _jsxs("button", { className: "lite-btn lite-btn-sm", onClick: handleCopy, children: ['\u{1F4CB}', " Copy"] }), _jsxs("button", { className: "lite-btn lite-btn-sm", onClick: handleCut, children: ['\u{2702}', " Cut"] }), _jsxs("button", { className: "lite-btn lite-btn-sm", onClick: handleBulkDelete, children: ['\u{1F5D1}', " Delete"] }), selected.size === 1 && (_jsxs(_Fragment, { children: [_jsxs("button", { className: "lite-btn lite-btn-sm", onClick: () => {
+    return (_jsxs(_Fragment, { children: [_jsxs("div", { className: "lite-toolbar", children: [_jsxs("div", { className: "lite-toolbar-group", children: [_jsxs("button", { className: "lite-btn lite-btn-sm", onClick: () => { setSelected(new Set()); loadFiles(currentPath); }, children: ['\u21BB', " Refresh"] }), _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-primary", onClick: () => setModal({ type: 'mkdir' }), children: "+ New Folder" })] }), _jsxs("div", { className: "lite-toolbar-group", children: [_jsxs("label", { className: "lite-btn lite-btn-sm", style: { cursor: 'pointer' }, children: ['\u21E7', " Upload", _jsx("input", { type: "file", multiple: true, style: { display: 'none' }, onChange: e => e.target.files && handleFileUpload(e.target.files) })] }), _jsxs("label", { className: "lite-btn lite-btn-sm", style: { cursor: 'pointer' }, children: ['\u{1F4C2}', " Folder", _jsx("input", { type: "file", ...{ webkitdirectory: '' }, multiple: true, style: { display: 'none' }, onChange: e => e.target.files && handleFileUpload(e.target.files) })] })] }), selected.size > 0 && (_jsxs("div", { className: "lite-toolbar-group", children: [_jsxs("span", { className: "lite-toolbar-info", children: [selected.size, " selected"] }), _jsxs("button", { className: "lite-btn lite-btn-sm", onClick: () => {
+                                    Array.from(selected).forEach(s => {
+                                        const f = files.find(x => x.virtual_path === s);
+                                        if (f)
+                                            handleDownload(f.virtual_path, f.type === 'directory');
+                                    });
+                                }, children: ['\u21E9', " DL"] }), _jsx("button", { className: "lite-btn lite-btn-sm", onClick: handleCopy, children: "Copy" }), _jsx("button", { className: "lite-btn lite-btn-sm", onClick: handleCut, children: "Cut" }), selected.size === 1 && (_jsxs(_Fragment, { children: [_jsx("button", { className: "lite-btn lite-btn-sm", onClick: () => {
                                             const p = Array.from(selected)[0];
                                             const nm = p.split('/').pop() || '';
                                             setModal({ type: 'rename', data: { oldPath: p, name: nm } });
-                                        }, children: ['\u{270F}', " Rename"] }), _jsxs("button", { className: "lite-btn lite-btn-sm", onClick: () => setModal({ type: 'share', data: { path: Array.from(selected)[0] } }), children: ['\u{1F517}', " Share"] })] }))] })), clipboard && (_jsxs(_Fragment, { children: [_jsx("span", { className: "lite-toolbar-separator" }), _jsxs("button", { className: "lite-btn lite-btn-sm lite-btn-primary", onClick: handlePaste, children: ['\u{1F4CB}', " Paste (", clipboard.sources.length, " items)"] })] })), _jsx("div", { style: { flex: 1 } }), _jsx("button", { className: "lite-btn lite-btn-sm", onClick: () => setShowSearch(!showSearch), children: '\u{1F50D}' }), _jsx("button", { className: `lite-btn lite-btn-sm ${viewMode === 'grid' ? 'lite-btn-primary' : ''}`, onClick: () => setViewMode(viewMode === 'list' ? 'grid' : 'list'), children: viewMode === 'list' ? '\u{25A6}' : '\u{2630}' })] }), _jsxs("div", { className: "lite-breadcrumb", children: [_jsxs("button", { className: "lite-breadcrumb-item", onClick: () => navigate('/'), children: ['\u{1F3E0}', " Home"] }), breadcrumbs.map((name, i) => {
+                                        }, children: "Rename" }), _jsx("button", { className: "lite-btn lite-btn-sm", onClick: () => setModal({ type: 'share', data: { path: Array.from(selected)[0] } }), children: "Share" })] })), _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: handleBulkDelete, children: "Delete" })] })), clipboard && (_jsx("div", { className: "lite-toolbar-group", children: _jsxs("button", { className: "lite-btn lite-btn-sm lite-btn-primary", onClick: handlePaste, children: ['\u{1F4CB}', " Paste (", clipboard.sources.length, ")"] }) })), _jsx("div", { className: "lite-toolbar-spacer" }), _jsxs("div", { className: "lite-toolbar-group", children: [_jsxs("span", { className: "lite-toolbar-info", children: [filtered.length, " items"] }), _jsx("button", { className: `lite-btn-icon ${showSearch ? 'active' : ''}`, onClick: () => setShowSearch(!showSearch), children: '\u{1F50D}' }), _jsxs("div", { className: "lite-btn-group", children: [_jsx("button", { className: `lite-btn lite-btn-sm ${viewMode === 'list' ? 'active' : ''}`, onClick: () => setViewMode('list'), children: '\u2630' }), _jsx("button", { className: `lite-btn lite-btn-sm ${viewMode === 'grid' ? 'active' : ''}`, onClick: () => setViewMode('grid'), children: '\u25A6' })] })] })] }), _jsxs("div", { className: "lite-breadcrumb", children: [_jsxs("button", { className: "lite-breadcrumb-item", onClick: () => navigate('/'), children: ['\u{1F3E0}', " Home"] }), breadcrumbs.map((name, i) => {
                         const fullPath = '/' + breadcrumbs.slice(0, i + 1).join('/');
-                        return (_jsxs(React.Fragment, { children: [_jsx("span", { className: "lite-breadcrumb-sep", children: "/" }), _jsx("button", { className: "lite-breadcrumb-item", onClick: () => navigate(fullPath), children: name })] }, fullPath));
-                    })] }), showSearch && (_jsxs("div", { className: "lite-search-bar", children: [_jsx("input", { className: "lite-search-input", placeholder: "Search files...", value: searchQuery, onChange: e => setSearchQuery(e.target.value), autoFocus: true }), _jsx("div", { style: { display: 'flex', gap: 4 }, children: ['All', 'Images', 'Videos', 'Archive', 'Folders', 'Documents'].map(cat => (_jsx("button", { className: `lite-btn lite-btn-sm ${category === cat ? 'lite-btn-primary' : ''}`, onClick: () => setCategory(cat), children: cat }, cat))) })] })), _jsxs("div", { className: "lite-files-area", onDragOver: e => { e.preventDefault(); setIsDragging(true); }, onDragLeave: () => setIsDragging(false), onDrop: onDrop, children: [isDragging && (_jsx("div", { className: "lite-upload-overlay", children: _jsx("div", { className: "lite-upload-text", children: "Drop files here to upload" }) })), uploadProgress > 0 && uploadProgress < 100 && (_jsx("div", { className: "lite-upload-progress", children: _jsx("div", { className: "lite-upload-progress-bar", style: { width: `${uploadProgress}%` } }) })), loading ? (_jsx("div", { className: "lite-empty", children: _jsx("div", { className: "lite-empty-text", children: "Loading..." }) })) : filtered.length === 0 ? (_jsxs("div", { className: "lite-empty", children: [_jsx("div", { className: "lite-empty-icon", children: '\u{1F4C2}' }), _jsx("div", { className: "lite-empty-text", children: "This folder is empty" }), _jsx("div", { style: { fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }, children: "Drop files or use the upload button" })] })) : viewMode === 'list' ? (_jsxs("div", { className: "lite-file-list", children: [_jsxs("div", { className: "lite-file-row lite-file-row-header", children: [_jsx("span", { children: _jsx("input", { type: "checkbox", checked: selected.size === filtered.length && filtered.length > 0, onChange: selectAll }) }), _jsx("span", { children: "Name" }), _jsx("span", { children: "Size" }), _jsx("span", { children: "Modified" })] }), filtered.map(f => (_jsxs("div", { className: `lite-file-row ${selected.has(f.virtual_path) ? 'selected' : ''}`, children: [_jsx("span", { children: _jsx("input", { type: "checkbox", checked: selected.has(f.virtual_path), onChange: () => toggleSelect(f.virtual_path) }) }), _jsxs("span", { className: "lite-file-name", onDoubleClick: () => handleFileClick(f), onClick: () => toggleSelect(f.virtual_path), children: [_jsx("span", { className: "lite-file-icon", children: getFileIcon(f) }), _jsx("span", { children: f.name })] }), _jsx("span", { className: "lite-file-size", children: f.type === 'directory' ? '--' : formatSize(f.size) }), _jsx("span", { className: "lite-file-date", children: formatDate(f.modified_at) })] }, f.virtual_path)))] })) : (_jsx("div", { className: "lite-grid-view", children: filtered.map(f => (_jsxs("div", { className: `lite-grid-item ${selected.has(f.virtual_path) ? 'selected' : ''}`, onClick: () => toggleSelect(f.virtual_path), onDoubleClick: () => handleFileClick(f), children: [_jsx("div", { className: "lite-grid-icon", children: getFileIcon(f) }), _jsx("div", { className: "lite-grid-name", children: f.name })] }, f.virtual_path))) }))] }), modal.type === 'mkdir' && (_jsx(MkdirModal, { onConfirm: handleCreateFolder, onCancel: () => setModal({ type: '' }) })), modal.type === 'rename' && (_jsx(RenameModal, { name: modal.data?.name || '', onConfirm: (newName) => handleRename(modal.data?.oldPath || '', newName), onCancel: () => setModal({ type: '' }) })), modal.type === 'share' && (_jsx(ShareModal, { path: modal.data?.path || '', onConfirm: handleCreateShare, onCancel: () => setModal({ type: '' }) })), modal.type === 'preview' && (_jsx(PreviewModal, { path: modal.data?.path || '', name: modal.data?.name || '', isVideo: modal.data?.isVideo || false, token: token, onClose: () => setModal({ type: '' }) })), modal.type === 'editor' && (_jsx(TextEditorModal, { path: modal.data?.path || '', name: modal.data?.name || '', token: token, addToast: addToast, onClose: () => { setModal({ type: '' }); loadFiles(currentPath); } }))] }));
+                        return (_jsxs(React.Fragment, { children: [_jsx("span", { className: "lite-breadcrumb-sep", children: '\u203A' }), _jsx("button", { className: "lite-breadcrumb-item", onClick: () => navigate(fullPath), children: name })] }, fullPath));
+                    }), breadcrumbs.length > 0 && (_jsx("span", { className: "lite-toolbar-info", style: { marginLeft: 'auto', background: 'var(--bg-secondary)' }, children: currentPath }))] }), showSearch && (_jsxs("div", { className: "lite-search-bar", children: [_jsx("input", { className: "lite-search-input", placeholder: "Search files by name...", value: searchQuery, onChange: e => setSearchQuery(e.target.value), autoFocus: true }), _jsx("div", { className: "lite-filter-chips", children: ['All', 'Images', 'Videos', 'Documents', 'Archive', 'Folders'].map(cat => (_jsx("button", { className: `lite-chip ${category === cat ? 'active' : ''}`, onClick: () => setCategory(cat), children: cat }, cat))) })] })), _jsxs("div", { className: "lite-files-area", onDragOver: e => { e.preventDefault(); setIsDragging(true); }, onDragLeave: () => setIsDragging(false), onDrop: onDrop, children: [isDragging && (_jsx("div", { className: "lite-upload-overlay", children: _jsxs("div", { className: "lite-upload-text", children: ['\u{1F4E5}', " Drop files to upload"] }) })), uploadProgress > 0 && uploadProgress < 100 && (_jsx("div", { style: { padding: '8px 0' }, children: _jsx("div", { className: "lite-progress", children: _jsx("div", { className: "lite-progress-bar", style: { width: `${uploadProgress}%` } }) }) })), loading ? (_jsx("div", { className: "lite-files-area", children: [1, 2, 3, 4, 5, 6, 7, 8].map(i => (_jsxs("div", { className: "lite-skeleton-row", children: [_jsx("div", { className: "lite-skeleton lite-skeleton-cell", style: { width: 16, height: 16, borderRadius: 4 } }), _jsx("div", { className: "lite-skeleton lite-skeleton-cell", style: { width: `${40 + i * 8}%` } }), _jsx("div", { className: "lite-skeleton lite-skeleton-cell", style: { width: '60%' } }), _jsx("div", { className: "lite-skeleton lite-skeleton-cell", style: { width: '70%' } })] }, i))) })) : filtered.length === 0 ? (_jsxs("div", { className: "lite-empty", children: [_jsx("div", { className: "lite-empty-icon", children: searchQuery ? '\u{1F50D}' : '\u{1F4C2}' }), _jsx("div", { className: "lite-empty-text", children: searchQuery ? 'No files match your search' : 'This folder is empty' }), _jsx("div", { className: "lite-empty-sub", children: searchQuery ? 'Try a different search term or browse another folder.' : 'Drop files here or use the upload button to get started.' })] })) : viewMode === 'list' ? (_jsxs("div", { className: "lite-file-list", children: [_jsxs("div", { className: "lite-file-row lite-file-row-header", children: [_jsx("span", { children: _jsx("input", { type: "checkbox", checked: selected.size === filtered.length && filtered.length > 0, onChange: selectAll }) }), _jsx("span", { children: "Name" }), _jsx("span", { children: "Size" }), _jsx("span", { children: "Modified" })] }), filtered.map(f => (_jsxs("div", { className: `lite-file-row ${selected.has(f.virtual_path) ? 'selected' : ''}`, children: [_jsx("span", { children: _jsx("input", { type: "checkbox", checked: selected.has(f.virtual_path), onChange: () => toggleSelect(f.virtual_path) }) }), _jsxs("span", { className: "lite-file-name", onDoubleClick: () => handleFileClick(f), onClick: () => toggleSelect(f.virtual_path), children: [_jsx("span", { className: "lite-file-icon", children: getFileIcon(f) }), _jsx("span", { children: f.name })] }), _jsx("span", { className: "lite-file-size", children: f.type === 'directory' ? '--' : formatSize(f.size) }), _jsx("span", { className: "lite-file-date", children: formatDate(f.modified_at) })] }, f.virtual_path)))] })) : (_jsx("div", { className: "lite-grid-view", children: filtered.map(f => (_jsxs("div", { className: `lite-grid-item ${selected.has(f.virtual_path) ? 'selected' : ''}`, onClick: () => toggleSelect(f.virtual_path), onDoubleClick: () => handleFileClick(f), children: [_jsx("div", { className: "lite-grid-icon", children: getFileIcon(f) }), _jsx("div", { className: "lite-grid-name", children: f.name })] }, f.virtual_path))) }))] }), modal.type === 'mkdir' && (_jsx(MkdirModal, { onConfirm: handleCreateFolder, onCancel: () => setModal({ type: '' }) })), modal.type === 'rename' && (_jsx(RenameModal, { name: modal.data?.name || '', onConfirm: (newName) => handleRename(modal.data?.oldPath || '', newName), onCancel: () => setModal({ type: '' }) })), modal.type === 'share' && (_jsx(ShareModal, { path: modal.data?.path || '', onConfirm: handleCreateShare, onCancel: () => setModal({ type: '' }) })), modal.type === 'preview' && (_jsx(PreviewModal, { path: modal.data?.path || '', name: modal.data?.name || '', isVideo: modal.data?.isVideo || false, token: token, onClose: () => setModal({ type: '' }) })), modal.type === 'editor' && (_jsx(TextEditorModal, { path: modal.data?.path || '', name: modal.data?.name || '', token: token, addToast: addToast, onClose: () => { setModal({ type: '' }); loadFiles(currentPath); } }))] }));
 }
 function MkdirModal({ onConfirm, onCancel }) {
     const [name, setName] = useState('');
@@ -402,7 +416,7 @@ function PreviewModal({ path: filePath, name, isVideo, token, onClose }) {
     }, [filePath]);
     if (!blobUrl)
         return null;
-    return (_jsx("div", { className: "lite-preview-overlay", onClick: onClose, children: isVideo ? (_jsx("video", { className: "lite-preview-video", controls: true, autoPlay: true, src: blobUrl, onClick: e => e.stopPropagation() })) : (_jsx("img", { className: "lite-preview-image", src: blobUrl, alt: name, onClick: e => e.stopPropagation() })) }));
+    return (_jsxs("div", { className: "lite-preview-overlay", onClick: onClose, children: [_jsx("button", { className: "lite-preview-close", onClick: onClose, children: '\u2715' }), isVideo ? (_jsx("video", { className: "lite-preview-video", controls: true, autoPlay: true, src: blobUrl, onClick: e => e.stopPropagation() })) : (_jsx("img", { className: "lite-preview-image", src: blobUrl, alt: name, onClick: e => e.stopPropagation() }))] }));
 }
 function TextEditorModal({ path: filePath, name, token, addToast, onClose }) {
     const [content, setContent] = useState('');
@@ -442,59 +456,107 @@ function TextEditorModal({ path: filePath, name, token, addToast, onClose }) {
 }
 function AdminPanel({ token, addToast }) {
     const [tab, setTab] = useState('users');
-    return (_jsxs("div", { className: "lite-admin-panel", children: [_jsx("div", { className: "lite-admin-tabs", children: ['users', 'groups', 'shares', 'audit', 'trash'].map(t => (_jsx("button", { className: `lite-admin-tab ${tab === t ? 'active' : ''}`, onClick: () => setTab(t), children: t.charAt(0).toUpperCase() + t.slice(1) }, t))) }), _jsxs("div", { className: "lite-admin-content", children: [tab === 'users' && _jsx(UsersTab, { token: token, addToast: addToast }), tab === 'groups' && _jsx(GroupsTab, { token: token, addToast: addToast }), tab === 'shares' && _jsx(SharesTab, { token: token, addToast: addToast }), tab === 'audit' && _jsx(AuditTab, { token: token, addToast: addToast }), tab === 'trash' && _jsx(TrashTab, { token: token, addToast: addToast })] })] }));
+    const [counts, setCounts] = useState({ users: 0, shares: 0, trash: 0, audit: 0 });
+    const loadCounts = async () => {
+        try {
+            const res = await fetch(`${API}/api/users`, { headers: { Authorization: `Bearer ${token}` } });
+            const users = await res.json();
+            const uCount = users.success ? users.data.length : 0;
+            const sRes = await fetch(`${API}/api/shares`, { headers: { Authorization: `Bearer ${token}` } });
+            const shares = await sRes.json();
+            const sCount = shares.success ? shares.data.length : 0;
+            const tRes = await fetch(`${API}/api/trash`, { headers: { Authorization: `Bearer ${token}` } });
+            const trash = await tRes.json();
+            const tCount = trash.success ? trash.data.length : 0;
+            const aRes = await fetch(`${API}/api/audit`, { headers: { Authorization: `Bearer ${token}` } });
+            const audit = await aRes.json();
+            const aCount = audit.success ? audit.data.length : 0;
+            setCounts({ users: uCount, shares: sCount, trash: tCount, audit: aCount });
+        }
+        catch { /* ignore */ }
+    };
+    useEffect(() => { loadCounts(); }, []);
+    return (_jsxs("div", { className: "lite-admin-panel", children: [_jsxs("div", { className: "lite-admin-header", children: [_jsx("div", { className: "lite-admin-title", children: "Admin Console" }), _jsx("div", { className: "lite-admin-subtitle", children: "Manage users, groups, shares, audit logs, and trash" }), _jsxs("div", { className: "lite-stats-grid", children: [_jsxs("div", { className: "lite-stat-card", children: [_jsxs("div", { className: "lite-stat-card-header", children: [_jsx("span", { className: "lite-stat-card-label", children: "Total Users" }), _jsx("span", { className: "lite-stat-card-icon", children: '\u{1F465}' })] }), _jsx("div", { className: "lite-stat-card-value", children: counts.users }), _jsx("div", { className: "lite-stat-card-change", children: "Registered accounts" })] }), _jsxs("div", { className: "lite-stat-card", children: [_jsxs("div", { className: "lite-stat-card-header", children: [_jsx("span", { className: "lite-stat-card-label", children: "Active Shares" }), _jsx("span", { className: "lite-stat-card-icon", children: '\u{1F517}' })] }), _jsx("div", { className: "lite-stat-card-value", children: counts.shares }), _jsx("div", { className: "lite-stat-card-change", children: "Shared file links" })] }), _jsxs("div", { className: "lite-stat-card", children: [_jsxs("div", { className: "lite-stat-card-header", children: [_jsx("span", { className: "lite-stat-card-label", children: "Trash Items" }), _jsx("span", { className: "lite-stat-card-icon", children: '\u{1F5D1}' })] }), _jsx("div", { className: "lite-stat-card-value", children: counts.trash }), _jsx("div", { className: "lite-stat-card-change", children: "Pending cleanup" })] }), _jsxs("div", { className: "lite-stat-card", children: [_jsxs("div", { className: "lite-stat-card-header", children: [_jsx("span", { className: "lite-stat-card-label", children: "Audit Entries" }), _jsx("span", { className: "lite-stat-card-icon", children: '\u{1F4CB}' })] }), _jsx("div", { className: "lite-stat-card-value", children: counts.audit }), _jsx("div", { className: "lite-stat-card-change", children: "Activity records" })] })] })] }), _jsx("div", { className: "lite-admin-tabs", children: ['users', 'groups', 'shares', 'audit', 'trash'].map(t => (_jsxs("button", { className: `lite-admin-tab ${tab === t ? 'active' : ''}`, onClick: () => setTab(t), children: [t.charAt(0).toUpperCase() + t.slice(1), _jsx("span", { className: "lite-admin-tab-count", children: t === 'users' ? counts.users : t === 'shares' ? counts.shares : t === 'trash' ? counts.trash : t === 'audit' ? counts.audit : '0' })] }, t))) }), _jsxs("div", { className: "lite-admin-content", children: [tab === 'users' && _jsx(UsersTab, { token: token, addToast: addToast, onUpdate: loadCounts }), tab === 'groups' && _jsx(GroupsTab, { token: token, addToast: addToast, onUpdate: loadCounts }), tab === 'shares' && _jsx(SharesTab, { token: token, addToast: addToast, onUpdate: loadCounts }), tab === 'audit' && _jsx(AuditTab, { token: token, addToast: addToast, onUpdate: loadCounts }), tab === 'trash' && _jsx(TrashTab, { token: token, addToast: addToast, onUpdate: loadCounts })] })] }));
 }
-function UsersTab({ token, addToast }) {
+function UsersTab({ token, addToast, onUpdate }) {
     const [users, setUsers] = useState([]);
     const [showCreate, setShowCreate] = useState(false);
     const [showPassword, setShowPassword] = useState(null);
+    const [loading, setLoading] = useState(true);
     const load = async () => {
-        const res = await fetch(`${API}/api/users`, { headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success)
-            setUsers(json.data);
+        setLoading(true);
+        try {
+            const res = await fetch(`${API}/api/users`, { headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success)
+                setUsers(json.data);
+        }
+        catch { /* ignore */ }
+        finally {
+            setLoading(false);
+        }
     };
     useEffect(() => { load(); }, []);
     const createUser = async (username, email, password, role) => {
-        const res = await fetch(`${API}/api/users`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ username, email, password, role }),
-        });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'User created');
-            load();
-            setShowCreate(false);
+        try {
+            const res = await fetch(`${API}/api/users`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ username, email, password, role }),
+            });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', 'User "' + username + '" created');
+                load();
+                onUpdate();
+                setShowCreate(false);
+            }
+            else
+                addToast('error', json.error?.message || 'Failed to create user');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
+        catch {
+            addToast('error', 'Network error');
+        }
     };
-    const deleteUser = async (id) => {
-        const res = await fetch(`${API}/api/users/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'User deleted');
-            load();
+    const deleteUser = async (id, name) => {
+        if (!confirm('Delete user "' + name + '"? This cannot be undone.'))
+            return;
+        try {
+            const res = await fetch(`${API}/api/users/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', 'User deleted');
+                load();
+                onUpdate();
+            }
+            else
+                addToast('error', json.error?.message || 'Failed to delete');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
+        catch {
+            addToast('error', 'Network error');
+        }
     };
     const changePassword = async (id, password) => {
-        const res = await fetch(`${API}/api/users/${id}/password`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ password }),
-        });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'Password changed');
-            setShowPassword(null);
+        try {
+            const res = await fetch(`${API}/api/users/${id}/password`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ password }),
+            });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', 'Password updated');
+                setShowPassword(null);
+            }
+            else
+                addToast('error', json.error?.message || 'Failed to change password');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
+        catch {
+            addToast('error', 'Network error');
+        }
     };
-    return (_jsxs("div", { children: [_jsxs("div", { style: { display: 'flex', justifyContent: 'space-between', marginBottom: 16 }, children: [_jsxs("h3", { style: { fontSize: 16, fontWeight: 600 }, children: ["Users (", users.length, ")"] }), _jsx("button", { className: "lite-btn lite-btn-primary lite-btn-sm", onClick: () => setShowCreate(true), children: "+ Add User" })] }), _jsxs("table", { className: "lite-table", children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Username" }), _jsx("th", { children: "Email" }), _jsx("th", { children: "Role" }), _jsx("th", { children: "Actions" })] }) }), _jsx("tbody", { children: users.map(u => (_jsxs("tr", { children: [_jsx("td", { children: u.username }), _jsx("td", { children: u.email || '--' }), _jsx("td", { children: _jsx("span", { className: `lite-nav-tab ${u.role === 'admin' ? 'active' : ''}`, style: { fontSize: 11, padding: '2px 8px' }, children: u.role }) }), _jsx("td", { children: _jsxs("div", { style: { display: 'flex', gap: 4 }, children: [_jsx("button", { className: "lite-btn lite-btn-sm", onClick: () => setShowPassword(u.id), children: "Password" }), _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: () => deleteUser(u.id), children: "Delete" })] }) })] }, u.id))) })] }), showCreate && _jsx(CreateUserModal, { onConfirm: createUser, onCancel: () => setShowCreate(false) }), showPassword && _jsx(ChangePasswordModal, { onConfirm: (pw) => changePassword(showPassword, pw), onCancel: () => setShowPassword(null) })] }));
+    if (loading) {
+        return _jsx("div", { className: "lite-admin-card", children: _jsx("div", { className: "lite-admin-card-body", style: { padding: 20 }, children: [1, 2, 3, 4].map(i => _jsx("div", { className: "lite-skeleton", style: { height: 40, marginBottom: 8 } }, i)) }) });
+    }
+    return (_jsxs("div", { className: "lite-admin-card", children: [_jsxs("div", { className: "lite-admin-card-header", children: [_jsxs("span", { className: "lite-admin-card-title", children: ['\u{1F465}', " Users (", users.length, ")"] }), _jsx("button", { className: "lite-btn lite-btn-primary lite-btn-sm", onClick: () => setShowCreate(true), children: "+ Add User" })] }), _jsx("div", { className: "lite-admin-card-body", children: users.length === 0 ? (_jsx("div", { className: "lite-table-empty", children: "No users found. Create your first user." })) : (_jsxs("table", { className: "lite-table", children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Username" }), _jsx("th", { children: "Email" }), _jsx("th", { children: "Role" }), _jsx("th", { style: { width: 160 }, children: "Actions" })] }) }), _jsx("tbody", { children: users.map(u => (_jsxs("tr", { children: [_jsx("td", { children: _jsx("strong", { children: u.username }) }), _jsx("td", { style: { color: 'var(--text-secondary)' }, children: u.email || '\u2014' }), _jsx("td", { children: _jsx("span", { className: `lite-badge ${u.role === 'admin' ? 'lite-badge-admin' : u.role === 'guest' ? 'lite-badge-guest' : 'lite-badge-user'}`, children: u.role }) }), _jsx("td", { children: _jsxs("div", { className: "lite-actions", children: [_jsx("button", { className: "lite-btn lite-btn-sm", onClick: () => setShowPassword(u.id), children: "Password" }), _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: () => deleteUser(u.id, u.username), children: "Delete" })] }) })] }, u.id))) })] })) }), showCreate && _jsx(CreateUserModal, { onConfirm: createUser, onCancel: () => setShowCreate(false) }), showPassword && _jsx(ChangePasswordModal, { onConfirm: (pw) => changePassword(showPassword, pw), onCancel: () => setShowPassword(null) })] }));
 }
 function CreateUserModal({ onConfirm, onCancel }) {
     const [username, setUsername] = useState('');
@@ -507,72 +569,113 @@ function ChangePasswordModal({ onConfirm, onCancel }) {
     const [pw, setPw] = useState('');
     return (_jsx("div", { className: "lite-modal-overlay", onClick: onCancel, children: _jsxs("div", { className: "lite-modal", onClick: e => e.stopPropagation(), children: [_jsx("div", { className: "lite-modal-header", children: "Change Password" }), _jsx("div", { className: "lite-modal-body", children: _jsxs("div", { className: "lite-form-group", children: [_jsx("label", { className: "lite-form-label", children: "New Password" }), _jsx("input", { className: "lite-form-input", type: "password", value: pw, onChange: e => setPw(e.target.value), autoFocus: true, onKeyDown: e => e.key === 'Enter' && pw && onConfirm(pw) })] }) }), _jsxs("div", { className: "lite-modal-footer", children: [_jsx("button", { className: "lite-btn", onClick: onCancel, children: "Cancel" }), _jsx("button", { className: "lite-btn lite-btn-primary", onClick: () => pw && onConfirm(pw), disabled: !pw, children: "Update" })] })] }) }));
 }
-function GroupsTab({ token, addToast }) {
+function GroupsTab({ token, addToast, onUpdate }) {
     const [groups, setGroups] = useState([]);
     const [showCreate, setShowCreate] = useState(false);
     const [selectedGroup, setSelectedGroup] = useState(null);
     const [members, setMembers] = useState([]);
+    const [loading, setLoading] = useState(true);
     const load = async () => {
-        const res = await fetch(`${API}/api/groups`, { headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success)
-            setGroups(json.data);
+        setLoading(true);
+        try {
+            const res = await fetch(`${API}/api/groups`, { headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success)
+                setGroups(json.data);
+        }
+        finally {
+            setLoading(false);
+        }
     };
     const loadMembers = async (id) => {
-        const res = await fetch(`${API}/api/groups/${id}/members`, { headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success)
-            setMembers(json.data);
+        try {
+            const res = await fetch(`${API}/api/groups/${id}/members`, { headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success)
+                setMembers(json.data);
+        }
+        catch {
+            addToast('error', 'Network error');
+        }
     };
     useEffect(() => { load(); }, []);
     const createGroup = async (name, desc) => {
-        const res = await fetch(`${API}/api/groups`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ name, description: desc }),
-        });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'Group created');
-            load();
-            setShowCreate(false);
+        try {
+            const res = await fetch(`${API}/api/groups`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ name, description: desc }),
+            });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', 'Group "' + name + '" created');
+                load();
+                onUpdate();
+                setShowCreate(false);
+            }
+            else
+                addToast('error', json.error?.message || 'Failed');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
+        catch {
+            addToast('error', 'Network error');
+        }
     };
-    const deleteGroup = async (id) => {
-        const res = await fetch(`${API}/api/groups/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'Group deleted');
-            load();
+    const deleteGroup = async (id, name) => {
+        if (!confirm('Delete group "' + name + '"?'))
+            return;
+        try {
+            const res = await fetch(`${API}/api/groups/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', 'Group deleted');
+                load();
+                onUpdate();
+                if (selectedGroup === id)
+                    setSelectedGroup(null);
+            }
+            else
+                addToast('error', json.error?.message || 'Failed');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
+        catch {
+            addToast('error', 'Network error');
+        }
     };
     const addMember = async (groupId, userId) => {
-        const res = await fetch(`${API}/api/groups/${groupId}/members`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ user_id: userId }),
-        });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'Member added');
-            loadMembers(groupId);
+        try {
+            const res = await fetch(`${API}/api/groups/${groupId}/members`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ user_id: userId }),
+            });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', 'Member added');
+                loadMembers(groupId);
+            }
+            else
+                addToast('error', json.error?.message || 'Failed');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
-    };
-    const removeMember = async (groupId, userId) => {
-        const res = await fetch(`${API}/api/groups/${groupId}/members/${userId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'Member removed');
-            loadMembers(groupId);
+        catch {
+            addToast('error', 'Network error');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
     };
-    return (_jsxs("div", { style: { display: 'flex', gap: 24 }, children: [_jsxs("div", { style: { flex: 1 }, children: [_jsxs("div", { style: { display: 'flex', justifyContent: 'space-between', marginBottom: 16 }, children: [_jsx("h3", { style: { fontSize: 16, fontWeight: 600 }, children: "Groups" }), _jsx("button", { className: "lite-btn lite-btn-primary lite-btn-sm", onClick: () => setShowCreate(true), children: "+ Add Group" })] }), _jsxs("table", { className: "lite-table", children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Name" }), _jsx("th", { children: "Description" }), _jsx("th", { children: "Actions" })] }) }), _jsx("tbody", { children: groups.map(g => (_jsxs("tr", { children: [_jsx("td", { children: _jsx("button", { style: { border: 'none', background: 'none', color: 'var(--primary)', cursor: 'pointer' }, onClick: () => { setSelectedGroup(g.id); loadMembers(g.id); }, children: g.name }) }), _jsx("td", { children: g.description || '--' }), _jsx("td", { children: _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: () => deleteGroup(g.id), children: "Delete" }) })] }, g.id))) })] })] }), selectedGroup && (_jsxs("div", { style: { flex: 1 }, children: [_jsx("h3", { style: { fontSize: 16, fontWeight: 600, marginBottom: 16 }, children: "Members" }), _jsx(AddMemberModal, { groupId: selectedGroup, onConfirm: addMember }), _jsxs("table", { className: "lite-table", style: { marginTop: 12 }, children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Username" }), _jsx("th", { children: "Role" }), _jsx("th", { children: "Actions" })] }) }), _jsx("tbody", { children: members.map(m => (_jsxs("tr", { children: [_jsx("td", { children: m.username }), _jsx("td", { children: m.role }), _jsx("td", { children: _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: () => removeMember(selectedGroup, m.user_id), children: "Remove" }) })] }, m.user_id))) })] })] })), showCreate && (_jsx("div", { className: "lite-modal-overlay", onClick: () => setShowCreate(false), children: _jsxs("div", { className: "lite-modal", onClick: e => e.stopPropagation(), children: [_jsx("div", { className: "lite-modal-header", children: "Create Group" }), _jsx("div", { className: "lite-modal-body", children: _jsx(CreateGroupForm, { onConfirm: createGroup, onCancel: () => setShowCreate(false) }) })] }) }))] }));
+    const removeMember = async (groupId, userId, name) => {
+        try {
+            const res = await fetch(`${API}/api/groups/${groupId}/members/${userId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', name + ' removed');
+                loadMembers(groupId);
+            }
+            else
+                addToast('error', json.error?.message || 'Failed');
+        }
+        catch {
+            addToast('error', 'Network error');
+        }
+    };
+    if (loading) {
+        return _jsx("div", { className: "lite-admin-card", children: _jsx("div", { className: "lite-admin-card-body", style: { padding: 20 }, children: [1, 2, 3].map(i => _jsx("div", { className: "lite-skeleton", style: { height: 40, marginBottom: 8 } }, i)) }) });
+    }
+    return (_jsxs("div", { style: { display: 'grid', gridTemplateColumns: selectedGroup ? '1fr 1fr' : '1fr', gap: 16 }, children: [_jsxs("div", { className: "lite-admin-card", children: [_jsxs("div", { className: "lite-admin-card-header", children: [_jsxs("span", { className: "lite-admin-card-title", children: ['\u{1F465}', " Groups (", groups.length, ")"] }), _jsx("button", { className: "lite-btn lite-btn-primary lite-btn-sm", onClick: () => setShowCreate(true), children: "+ Add Group" })] }), _jsx("div", { className: "lite-admin-card-body", children: groups.length === 0 ? (_jsx("div", { className: "lite-table-empty", children: "No groups created yet." })) : (_jsxs("table", { className: "lite-table", children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Name" }), _jsx("th", { children: "Description" }), _jsx("th", { style: { width: 100 }, children: "Actions" })] }) }), _jsx("tbody", { children: groups.map(g => (_jsxs("tr", { children: [_jsx("td", { children: _jsx("button", { style: { border: 'none', background: 'none', color: 'var(--primary)', cursor: 'pointer', fontWeight: 600 }, onClick: () => { setSelectedGroup(g.id); loadMembers(g.id); }, children: g.name }) }), _jsx("td", { style: { color: 'var(--text-secondary)' }, children: g.description || '\u2014' }), _jsx("td", { children: _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: () => deleteGroup(g.id, g.name), children: "Delete" }) })] }, g.id))) })] })) })] }), selectedGroup && (_jsxs("div", { className: "lite-admin-card", children: [_jsxs("div", { className: "lite-admin-card-header", children: [_jsxs("span", { className: "lite-admin-card-title", children: ['\u{1F465}', " Members"] }), _jsx(AddMemberModal, { groupId: selectedGroup, onConfirm: addMember })] }), _jsx("div", { className: "lite-admin-card-body", children: members.length === 0 ? (_jsx("div", { className: "lite-table-empty", children: "No members in this group." })) : (_jsxs("table", { className: "lite-table", children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Username" }), _jsx("th", { children: "Role" }), _jsx("th", { style: { width: 100 }, children: "Actions" })] }) }), _jsx("tbody", { children: members.map(m => (_jsxs("tr", { children: [_jsx("td", { children: _jsx("strong", { children: m.username }) }), _jsx("td", { children: _jsx("span", { className: `lite-badge ${m.role === 'admin' ? 'lite-badge-admin' : 'lite-badge-user'}`, children: m.role }) }), _jsx("td", { children: _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: () => removeMember(selectedGroup, m.user_id, m.username), children: "Remove" }) })] }, m.user_id))) })] })) })] })), showCreate && (_jsx("div", { className: "lite-modal-overlay", onClick: () => setShowCreate(false), children: _jsxs("div", { className: "lite-modal", onClick: e => e.stopPropagation(), children: [_jsx("div", { className: "lite-modal-header", children: "Create Group" }), _jsx("div", { className: "lite-modal-body", children: _jsx(CreateGroupForm, { onConfirm: createGroup, onCancel: () => setShowCreate(false) }) })] }) }))] }));
 }
 function CreateGroupForm({ onConfirm, onCancel }) {
     const [name, setName] = useState('');
@@ -583,89 +686,161 @@ function AddMemberModal({ groupId, onConfirm }) {
     const [userId, setUserId] = useState('');
     return (_jsxs("div", { style: { display: 'flex', gap: 4 }, children: [_jsx("input", { className: "lite-form-input", placeholder: "User ID...", value: userId, onChange: e => setUserId(e.target.value), style: { flex: 1 } }), _jsx("button", { className: "lite-btn lite-btn-primary lite-btn-sm", onClick: () => userId && onConfirm(groupId, userId), disabled: !userId, children: "Add" })] }));
 }
-function SharesTab({ token, addToast }) {
+function SharesTab({ token, addToast, onUpdate }) {
     const [shares, setShares] = useState([]);
+    const [loading, setLoading] = useState(true);
     const load = async () => {
-        const res = await fetch(`${API}/api/shares`, { headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success)
-            setShares(json.data);
+        setLoading(true);
+        try {
+            const res = await fetch(`${API}/api/shares`, { headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success)
+                setShares(json.data);
+        }
+        finally {
+            setLoading(false);
+        }
     };
     useEffect(() => { load(); }, []);
-    const deleteShare = async (id) => {
-        const res = await fetch(`${API}/api/shares/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'Share deleted');
-            load();
+    const deleteShare = async (id, path) => {
+        if (!confirm('Delete share for "' + path + '"?'))
+            return;
+        try {
+            const res = await fetch(`${API}/api/shares/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', 'Share deleted');
+                load();
+                onUpdate();
+            }
+            else
+                addToast('error', json.error?.message || 'Failed');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
+        catch {
+            addToast('error', 'Network error');
+        }
     };
-    return (_jsxs("div", { children: [_jsxs("h3", { style: { fontSize: 16, fontWeight: 600, marginBottom: 16 }, children: ["Shares (", shares.length, ")"] }), _jsxs("table", { className: "lite-table", children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Path" }), _jsx("th", { children: "Token" }), _jsx("th", { children: "Password" }), _jsx("th", { children: "Downloads" }), _jsx("th", { children: "Expires" }), _jsx("th", { children: "Max DL" }), _jsx("th", { children: "Actions" })] }) }), _jsx("tbody", { children: shares.map(s => (_jsxs("tr", { children: [_jsx("td", { style: { maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, children: s.virtual_path }), _jsxs("td", { style: { fontFamily: 'monospace', fontSize: 11 }, children: [s.token.slice(0, 8), "..."] }), _jsx("td", { children: s.password ? 'Yes' : 'No' }), _jsx("td", { children: s.download_count }), _jsx("td", { children: s.expires_at ? new Date(s.expires_at).toLocaleDateString() : 'Never' }), _jsx("td", { children: s.max_downloads ?? 'Unlimited' }), _jsx("td", { children: _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: () => deleteShare(s.id), children: "Delete" }) })] }, s.id))) })] })] }));
+    const copyLink = (shareToken) => {
+        const url = `${window.location.origin}/api/public/shares/${shareToken}/download`;
+        navigator.clipboard.writeText(url).then(() => addToast('success', 'Link copied!'));
+    };
+    if (loading) {
+        return _jsx("div", { className: "lite-admin-card", children: _jsx("div", { className: "lite-admin-card-body", style: { padding: 20 }, children: [1, 2, 3].map(i => _jsx("div", { className: "lite-skeleton", style: { height: 40, marginBottom: 8 } }, i)) }) });
+    }
+    return (_jsxs("div", { className: "lite-admin-card", children: [_jsx("div", { className: "lite-admin-card-header", children: _jsxs("span", { className: "lite-admin-card-title", children: ['\u{1F517}', " Active Shares (", shares.length, ")"] }) }), _jsx("div", { className: "lite-admin-card-body", children: shares.length === 0 ? (_jsx("div", { className: "lite-table-empty", children: "No active shares. Share files from the file explorer." })) : (_jsxs("table", { className: "lite-table", children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Path" }), _jsx("th", { children: "Token" }), _jsx("th", { children: "Protected" }), _jsx("th", { children: "Downloads" }), _jsx("th", { children: "Expires" }), _jsx("th", { children: "Max DL" }), _jsx("th", { style: { width: 140 }, children: "Actions" })] }) }), _jsx("tbody", { children: shares.map(s => (_jsxs("tr", { children: [_jsx("td", { style: { maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: s.virtual_path, children: s.virtual_path }), _jsx("td", { children: _jsxs("code", { style: { fontSize: 11, background: 'var(--bg-secondary)', padding: '2px 6px', borderRadius: 4 }, children: [s.token.slice(0, 10), "..."] }) }), _jsx("td", { children: s.password ? _jsx("span", { className: "lite-badge lite-badge-warning", children: "Protected" }) : _jsx("span", { className: "lite-badge lite-badge-success", children: "Public" }) }), _jsxs("td", { children: [_jsx("strong", { children: s.download_count }), s.max_downloads ? ` / ${s.max_downloads}` : ''] }), _jsx("td", { style: { fontSize: 12 }, children: s.expires_at ? new Date(s.expires_at).toLocaleDateString() : _jsx("span", { className: "lite-badge lite-badge-info", children: "Never" }) }), _jsx("td", { children: s.max_downloads ?? '\u221E' }), _jsx("td", { children: _jsxs("div", { className: "lite-actions", children: [_jsx("button", { className: "lite-btn lite-btn-sm", onClick: () => copyLink(s.token), children: "Copy" }), _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: () => deleteShare(s.id, s.virtual_path), children: "Delete" })] }) })] }, s.id))) })] })) })] }));
 }
-function AuditTab({ token, addToast }) {
+function AuditTab({ token, addToast, onUpdate }) {
     const [logs, setLogs] = useState([]);
+    const [loading, setLoading] = useState(true);
     const load = async () => {
-        const res = await fetch(`${API}/api/audit`, { headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success)
-            setLogs(json.data);
+        setLoading(true);
+        try {
+            const res = await fetch(`${API}/api/audit`, { headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success)
+                setLogs(json.data);
+        }
+        finally {
+            setLoading(false);
+        }
     };
     useEffect(() => { load(); }, []);
     const clear = async () => {
-        const res = await fetch(`${API}/api/audit`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'Audit logs cleared');
-            load();
+        if (!confirm('Clear all audit logs? This cannot be undone.'))
+            return;
+        try {
+            const res = await fetch(`${API}/api/audit`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', 'Audit logs cleared');
+                load();
+                onUpdate();
+            }
+            else
+                addToast('error', json.error?.message || 'Failed');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
+        catch {
+            addToast('error', 'Network error');
+        }
     };
-    return (_jsxs("div", { children: [_jsxs("div", { style: { display: 'flex', justifyContent: 'space-between', marginBottom: 16 }, children: [_jsxs("h3", { style: { fontSize: 16, fontWeight: 600 }, children: ["Audit Logs (", logs.length, ")"] }), _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: clear, children: "Clear All" })] }), _jsxs("table", { className: "lite-table", children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Action" }), _jsx("th", { children: "User ID" }), _jsx("th", { children: "Resource" }), _jsx("th", { children: "Date" })] }) }), _jsx("tbody", { children: logs.map(l => (_jsxs("tr", { children: [_jsx("td", { children: _jsx("span", { className: "lite-nav-tab", style: { fontSize: 11, padding: '2px 8px' }, children: l.action }) }), _jsx("td", { children: l.user_id || 'anonymous' }), _jsx("td", { children: l.resource || '--' }), _jsx("td", { children: formatDate(l.created_at) })] }, l.id))) })] })] }));
+    if (loading) {
+        return _jsx("div", { className: "lite-admin-card", children: _jsx("div", { className: "lite-admin-card-body", style: { padding: 20 }, children: [1, 2, 3, 4, 5].map(i => _jsx("div", { className: "lite-skeleton", style: { height: 36, marginBottom: 6 } }, i)) }) });
+    }
+    return (_jsxs("div", { className: "lite-admin-card", children: [_jsxs("div", { className: "lite-admin-card-header", children: [_jsxs("span", { className: "lite-admin-card-title", children: ['\u{1F4CB}', " Audit Logs (", logs.length, ")"] }), _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: clear, disabled: logs.length === 0, children: "Clear All" })] }), _jsx("div", { className: "lite-admin-card-body", children: logs.length === 0 ? (_jsx("div", { className: "lite-table-empty", children: "No audit logs recorded yet." })) : (_jsxs("table", { className: "lite-table", children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Action" }), _jsx("th", { children: "User" }), _jsx("th", { children: "Resource" }), _jsx("th", { children: "IP" }), _jsx("th", { children: "Date" })] }) }), _jsx("tbody", { children: logs.map(l => (_jsxs("tr", { children: [_jsx("td", { children: _jsx("span", { className: `lite-badge ${l.action === 'login' ? 'lite-badge-success' : l.action === 'delete' ? 'lite-badge-danger' : l.action === 'upload' ? 'lite-badge-primary' : l.action === 'admin_action' ? 'lite-badge-warning' : 'lite-badge-info'}`, children: l.action }) }), _jsx("td", { style: { fontFamily: 'var(--font-mono)', fontSize: 12 }, children: l.user_id ? l.user_id.slice(0, 8) : 'anonymous' }), _jsx("td", { style: { color: 'var(--text-secondary)', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, children: l.resource || '\u2014' }), _jsx("td", { style: { fontSize: 11, color: 'var(--text-secondary)' }, children: l.ip_address || '\u2014' }), _jsx("td", { style: { fontSize: 12 }, children: formatDate(l.created_at) })] }, l.id))) })] })) })] }));
 }
-function TrashTab({ token, addToast }) {
+function TrashTab({ token, addToast, onUpdate }) {
     const [items, setItems] = useState([]);
+    const [loading, setLoading] = useState(true);
     const load = async () => {
-        const res = await fetch(`${API}/api/trash`, { headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success)
-            setItems(json.data);
+        setLoading(true);
+        try {
+            const res = await fetch(`${API}/api/trash`, { headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success)
+                setItems(json.data);
+        }
+        finally {
+            setLoading(false);
+        }
     };
     useEffect(() => { load(); }, []);
-    const restore = async (id) => {
-        const res = await fetch(`${API}/api/trash/restore`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ id }),
-        });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'Restored');
-            load();
+    const restore = async (id, path) => {
+        try {
+            const res = await fetch(`${API}/api/trash/restore`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ id }),
+            });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', '"' + path + '" restored');
+                load();
+                onUpdate();
+            }
+            else
+                addToast('error', json.error?.message || 'Failed');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
+        catch {
+            addToast('error', 'Network error');
+        }
     };
-    const permanentDelete = async (id) => {
-        const res = await fetch(`${API}/api/trash/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'Permanently deleted');
-            load();
+    const permanentDelete = async (id, path) => {
+        if (!confirm('Permanently delete "' + path + '"? This cannot be undone.'))
+            return;
+        try {
+            const res = await fetch(`${API}/api/trash/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', 'Permanently deleted');
+                load();
+                onUpdate();
+            }
+            else
+                addToast('error', json.error?.message || 'Failed');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
+        catch {
+            addToast('error', 'Network error');
+        }
     };
     const emptyTrash = async () => {
-        const res = await fetch(`${API}/api/trash`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success) {
-            addToast('success', 'Trash emptied');
-            load();
+        if (!confirm('Empty all trash? This permanently deletes all items and cannot be undone.'))
+            return;
+        try {
+            const res = await fetch(`${API}/api/trash`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+            const json = await res.json();
+            if (json.success) {
+                addToast('success', 'Trash emptied');
+                load();
+                onUpdate();
+            }
+            else
+                addToast('error', json.error?.message || 'Failed');
         }
-        else
-            addToast('error', json.error?.message || 'Failed');
+        catch {
+            addToast('error', 'Network error');
+        }
     };
-    return (_jsxs("div", { children: [_jsxs("div", { style: { display: 'flex', justifyContent: 'space-between', marginBottom: 16 }, children: [_jsxs("h3", { style: { fontSize: 16, fontWeight: 600 }, children: ["Trash (", items.length, ")"] }), _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: emptyTrash, children: "Empty Trash" })] }), _jsxs("table", { className: "lite-table", children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Original Path" }), _jsx("th", { children: "Deleted" }), _jsx("th", { children: "Actions" })] }) }), _jsx("tbody", { children: items.map(i => (_jsxs("tr", { children: [_jsx("td", { style: { maxWidth: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, children: i.original_path }), _jsx("td", { children: formatDate(i.deleted_at) }), _jsx("td", { children: _jsxs("div", { style: { display: 'flex', gap: 4 }, children: [_jsx("button", { className: "lite-btn lite-btn-sm", onClick: () => restore(i.id), children: "Restore" }), _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: () => permanentDelete(i.id), children: "Delete" })] }) })] }, i.id))) })] })] }));
+    if (loading) {
+        return _jsx("div", { className: "lite-admin-card", children: _jsx("div", { className: "lite-admin-card-body", style: { padding: 20 }, children: [1, 2, 3].map(i => _jsx("div", { className: "lite-skeleton", style: { height: 40, marginBottom: 8 } }, i)) }) });
+    }
+    return (_jsxs("div", { className: "lite-admin-card", children: [_jsxs("div", { className: "lite-admin-card-header", children: [_jsxs("span", { className: "lite-admin-card-title", children: ['\u{1F5D1}', " Trash (", items.length, ")"] }), _jsxs("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: emptyTrash, disabled: items.length === 0, children: ['\u{1F5D1}', " Empty Trash"] })] }), _jsx("div", { className: "lite-admin-card-body", children: items.length === 0 ? (_jsxs("div", { className: "lite-table-empty", children: [_jsx("div", { style: { fontSize: 40, marginBottom: 8, opacity: 0.3 }, children: '\u{1F5D1}' }), _jsx("div", { children: "Trash is empty" })] })) : (_jsxs("table", { className: "lite-table", children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Original Path" }), _jsx("th", { children: "Deleted" }), _jsx("th", { style: { width: 180 }, children: "Actions" })] }) }), _jsx("tbody", { children: items.map(i => (_jsxs("tr", { children: [_jsx("td", { style: { maxWidth: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: i.original_path, children: i.original_path }), _jsx("td", { style: { fontSize: 12 }, children: formatDate(i.deleted_at) }), _jsx("td", { children: _jsxs("div", { className: "lite-actions", children: [_jsx("button", { className: "lite-btn lite-btn-sm lite-btn-success", onClick: () => restore(i.id, i.original_path), children: "Restore" }), _jsx("button", { className: "lite-btn lite-btn-sm lite-btn-danger", onClick: () => permanentDelete(i.id, i.original_path), children: "Delete Forever" })] }) })] }, i.id))) })] })) })] }));
 }

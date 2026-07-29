@@ -140,9 +140,16 @@ function ToastContainer({ toasts }: { toasts: Toast[] }) {
 function LoginPage({ saveAuth, addToast }: { saveAuth: (t: string, u: User) => void; addToast: (type: 'success' | 'error' | 'info', msg: string) => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const login = async () => {
+    setLoading(true);
     try {
+      if (!username.trim() || !password.trim()) {
+        addToast('error', 'Please enter both username and password');
+        setLoading(false);
+        return;
+      }
       const res = await fetch(`${API}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -150,30 +157,45 @@ function LoginPage({ saveAuth, addToast }: { saveAuth: (t: string, u: User) => v
       });
       const json = await res.json();
       if (!json.success) {
-        addToast('error', json.error?.message || 'Login failed');
+        addToast('error', json.error?.message || 'Invalid credentials');
+        setLoading(false);
         return;
       }
       saveAuth(json.data.token, json.data.user);
-      addToast('success', 'Welcome back!');
+      addToast('success', 'Welcome back, ' + json.data.user.username + '!');
     } catch {
-      addToast('error', 'Network error');
+      addToast('error', 'Unable to connect to server');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="lite-login-page">
+      <div className="lite-login-bg-shapes">
+        <div className="lite-login-shape" />
+        <div className="lite-login-shape" />
+        <div className="lite-login-shape" />
+        <div className="lite-login-shape" />
+      </div>
       <div className="lite-login-box">
+        <div className="lite-login-logo">{'\u{26A1}'}</div>
         <div className="lite-login-title">Lite-Server</div>
-        <div className="lite-login-sub">Self-hosted file management</div>
-        <div className="lite-form-group">
-          <label className="lite-form-label">Username</label>
-          <input className="lite-form-input" value={username} onChange={e => setUsername(e.target.value)} onKeyDown={e => e.key === 'Enter' && login()} autoFocus />
+        <div className="lite-login-sub">Self-hosted file management platform</div>
+        <div className="lite-login-group">
+          <span className="lite-login-icon">{'\u{1F464}'}</span>
+          <input className="lite-login-input" placeholder="Username" value={username} onChange={e => setUsername(e.target.value)} onKeyDown={e => e.key === 'Enter' && login()} autoFocus disabled={loading} />
         </div>
-        <div className="lite-form-group">
-          <label className="lite-form-label">Password</label>
-          <input className="lite-form-input" type="password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && login()} />
+        <div className="lite-login-group">
+          <span className="lite-login-icon">{'\u{1F512}'}</span>
+          <input className="lite-login-input" type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && login()} disabled={loading} />
         </div>
-        <button className="lite-btn lite-btn-primary" style={{ width: '100%', marginTop: 8 }} onClick={login}>Sign In</button>
+        <button className="lite-login-btn" onClick={login} disabled={loading || !username || !password}>
+          {loading ? <><span className="lite-login-spinner" /> Signing in...</> : 'Sign In'}
+        </button>
+        <div className="lite-login-hint">
+          Default credentials:<br /><strong>admin</strong> / <strong>admin</strong>
+        </div>
       </div>
     </div>
   );
@@ -190,13 +212,22 @@ function Header({ user, theme, setTheme, clearAuth, addToast }: {
     <header className="lite-header">
       <div className="lite-header-left">
         <span className="lite-logo">Lite-Server</span>
+        <span className="lite-header-badge">v1.0</span>
       </div>
       <div className="lite-header-right">
-        <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{user.username}</span>
-        <button className="lite-btn-icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} title="Toggle theme">
-          {theme === 'light' ? '\u{1F319}' : '\u{2600}'}
+        <button className="lite-btn-icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}>
+          {theme === 'light' ? '\u{263E}' : '\u{2600}'}
         </button>
-        <button className="lite-btn lite-btn-sm" onClick={() => { clearAuth(); addToast('info', 'Logged out'); }}>Logout</button>
+        <div className="lite-header-user">
+          <div className="lite-header-avatar">{user.username.charAt(0).toUpperCase()}</div>
+          <div>
+            <div className="lite-header-name">{user.username}</div>
+            <div className="lite-header-role">{user.role}</div>
+          </div>
+        </div>
+        <button className="lite-btn lite-btn-sm lite-btn-ghost" onClick={() => { clearAuth(); addToast('info', 'You have been logged out'); }}>
+          {'\u{2192}'} Logout
+        </button>
       </div>
     </header>
   );
@@ -224,16 +255,36 @@ function MainApp({ token, user, addToast, clearAuth }: {
 }
 
 function Sidebar({ view, setView, user }: { view: string; setView: (v: 'files' | 'admin') => void; user: User }) {
+  const [stats, setStats] = useState<{ userCount: number; shareCount: number; trashCount: number; auditCount: number } | null>(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem('ar-web-token');
+    fetch(`${API}/metrics`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }).then(r => r.json()).then(d => {
+      if (d.success) setStats(d.data);
+    }).catch(() => {});
+  }, []);
+
   return (
     <div className="lite-sidebar">
-      <div className="lite-sidebar-title">Navigation</div>
-      <button className={`lite-sidebar-item ${view === 'files' ? 'active' : ''}`} onClick={() => setView('files')}>
-        <span>{'\u{1F4C2}'}</span> Files
-      </button>
-      {user.role === 'admin' && (
-        <button className={`lite-sidebar-item ${view === 'admin' ? 'active' : ''}`} onClick={() => setView('admin')}>
-          <span>{'\u{2699}'}</span> Admin Console
+      <div className="lite-sidebar-section">
+        <div className="lite-sidebar-title">Navigation</div>
+        <button className={`lite-sidebar-item ${view === 'files' ? 'active' : ''}`} onClick={() => setView('files')}>
+          <span className="lite-sidebar-icon">{'\u{1F4C1}'}</span> File Explorer
         </button>
+        {user.role === 'admin' && (
+          <button className={`lite-sidebar-item ${view === 'admin' ? 'active' : ''}`} onClick={() => setView('admin')}>
+            <span className="lite-sidebar-icon">{'\u{2699}'}</span> Admin Console
+          </button>
+        )}
+      </div>
+      {stats && (
+        <div className="lite-sidebar-stats">
+          <div className="lite-sidebar-title">System Stats</div>
+          <div className="lite-stats-row"><span>Users</span><span>{stats.userCount}</span></div>
+          <div className="lite-stats-row"><span>Active Shares</span><span>{stats.shareCount}</span></div>
+          <div className="lite-stats-row"><span>Trash Items</span><span>{stats.trashCount}</span></div>
+          <div className="lite-stats-row"><span>Audit Entries</span><span>{stats.auditCount}</span></div>
+        </div>
       )}
     </div>
   );
@@ -340,16 +391,20 @@ function FileExplorer({ token, addToast, clearAuth }: {
       ? `${API}/api/files/download-zip?path=${encodeURIComponent(filePath)}`
       : `${API}/api/files/download?path=${encodeURIComponent(filePath)}`;
     const a = document.createElement('a');
-    a.href = url;
     a.setAttribute('download', '');
+    a.style.display = 'none';
+    document.body.appendChild(a);
     headers.current.Authorization = `Bearer ${token}`;
     fetch(url, { headers: headers.current })
-      .then(r => r.blob())
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.blob();
+      })
       .then(blob => {
         const blobUrl = URL.createObjectURL(blob);
         a.href = blobUrl;
         a.click();
-        URL.revokeObjectURL(blobUrl);
+        setTimeout(() => { URL.revokeObjectURL(blobUrl); document.body.removeChild(a); }, 1000);
       })
       .catch(() => addToast('error', 'Download failed'));
   };
@@ -398,11 +453,10 @@ function FileExplorer({ token, addToast, clearAuth }: {
 
   const handlePaste = async () => {
     if (!clipboard) return;
-    if (clipboard.action === 'copy') {
-      await apiCall('POST', `${API}/api/files/copy`, { sources: clipboard.sources, destination: currentPath });
-    } else {
-      await apiCall('POST', `${API}/api/files/move`, { sources: clipboard.sources, destination: currentPath });
-    }
+    const data = clipboard.action === 'copy'
+      ? await apiCall('POST', `${API}/api/files/copy`, { sources: clipboard.sources, destination: currentPath })
+      : await apiCall('POST', `${API}/api/files/move`, { sources: clipboard.sources, destination: currentPath });
+    if (!data) return;
     addToast('success', 'Done');
     setClipboard(null);
     loadFiles(currentPath);
@@ -474,62 +528,66 @@ function FileExplorer({ token, addToast, clearAuth }: {
   return (
     <>
       <div className="lite-toolbar">
-        <button className="lite-btn lite-btn-sm" onClick={() => { setSelected(new Set()); loadFiles(currentPath); }}>
-          {'\u{1F504}'} Refresh
-        </button>
-        <button className="lite-btn lite-btn-sm lite-btn-primary" onClick={() => setModal({ type: 'mkdir' })}>
-          {'\u{1F4C1}'}+ New Folder
-        </button>
-        <label className="lite-btn lite-btn-sm" style={{ cursor: 'pointer' }}>
-          {'\u{2B07}'} Upload
-          <input type="file" multiple style={{ display: 'none' }} onChange={e => e.target.files && handleFileUpload(e.target.files)} />
-        </label>
-        <label className="lite-btn lite-btn-sm" style={{ cursor: 'pointer' }}>
-          {'\u{1F4C2}'} Upload Folder
-          <input type="file" {...({ webkitdirectory: '' } as Record<string, string>)} multiple style={{ display: 'none' }} onChange={e => e.target.files && handleFileUpload(e.target.files)} />
-        </label>
+        <div className="lite-toolbar-group">
+          <button className="lite-btn lite-btn-sm" onClick={() => { setSelected(new Set()); loadFiles(currentPath); }}>
+            {'\u21BB'} Refresh
+          </button>
+          <button className="lite-btn lite-btn-sm lite-btn-primary" onClick={() => setModal({ type: 'mkdir' })}>
+            + New Folder
+          </button>
+        </div>
+        <div className="lite-toolbar-group">
+          <label className="lite-btn lite-btn-sm" style={{ cursor: 'pointer' }}>
+            {'\u21E7'} Upload
+            <input type="file" multiple style={{ display: 'none' }} onChange={e => e.target.files && handleFileUpload(e.target.files)} />
+          </label>
+          <label className="lite-btn lite-btn-sm" style={{ cursor: 'pointer' }}>
+            {'\u{1F4C2}'} Folder
+            <input type="file" {...({ webkitdirectory: '' } as Record<string, string>)} multiple style={{ display: 'none' }} onChange={e => e.target.files && handleFileUpload(e.target.files)} />
+          </label>
+        </div>
         {selected.size > 0 && (
-          <>
-            <span className="lite-toolbar-separator" />
-            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{selected.size} selected</span>
+          <div className="lite-toolbar-group">
+            <span className="lite-toolbar-info">{selected.size} selected</span>
             <button className="lite-btn lite-btn-sm" onClick={() => {
-              const item = files.find(f => f.virtual_path === Array.from(selected)[0]);
-              if (item) handleDownload(item.virtual_path, item.type === 'directory');
-              else Array.from(selected).forEach(s => {
+              Array.from(selected).forEach(s => {
                 const f = files.find(x => x.virtual_path === s);
                 if (f) handleDownload(f.virtual_path, f.type === 'directory');
               });
-            }}>{'\u{2B07}'} Download</button>
-            <button className="lite-btn lite-btn-sm" onClick={handleCopy}>{'\u{1F4CB}'} Copy</button>
-            <button className="lite-btn lite-btn-sm" onClick={handleCut}>{'\u{2702}'} Cut</button>
-            <button className="lite-btn lite-btn-sm" onClick={handleBulkDelete}>{'\u{1F5D1}'} Delete</button>
+            }}>{'\u21E9'} DL</button>
+            <button className="lite-btn lite-btn-sm" onClick={handleCopy}>Copy</button>
+            <button className="lite-btn lite-btn-sm" onClick={handleCut}>Cut</button>
             {selected.size === 1 && (
               <>
                 <button className="lite-btn lite-btn-sm" onClick={() => {
                   const p = Array.from(selected)[0];
                   const nm = p.split('/').pop() || '';
                   setModal({ type: 'rename', data: { oldPath: p, name: nm } });
-                }}>{'\u{270F}'} Rename</button>
+                }}>Rename</button>
                 <button className="lite-btn lite-btn-sm" onClick={() => setModal({ type: 'share', data: { path: Array.from(selected)[0] } })}>
-                  {'\u{1F517}'} Share
+                  Share
                 </button>
               </>
             )}
-          </>
+            <button className="lite-btn lite-btn-sm lite-btn-danger" onClick={handleBulkDelete}>Delete</button>
+          </div>
         )}
         {clipboard && (
-          <>
-            <span className="lite-toolbar-separator" />
+          <div className="lite-toolbar-group">
             <button className="lite-btn lite-btn-sm lite-btn-primary" onClick={handlePaste}>
-              {'\u{1F4CB}'} Paste ({clipboard.sources.length} items)
+              {'\u{1F4CB}'} Paste ({clipboard.sources.length})
             </button>
-          </>
+          </div>
         )}
-        <div style={{ flex: 1 }} />
-        <button className="lite-btn lite-btn-sm" onClick={() => setShowSearch(!showSearch)}>{'\u{1F50D}'}</button>
-        <button className={`lite-btn lite-btn-sm ${viewMode === 'grid' ? 'lite-btn-primary' : ''}`} onClick={() => setViewMode(viewMode === 'list' ? 'grid' : 'list')}>
-          {viewMode === 'list' ? '\u{25A6}' : '\u{2630}'}
-        </button>
+        <div className="lite-toolbar-spacer" />
+        <div className="lite-toolbar-group">
+          <span className="lite-toolbar-info">{filtered.length} items</span>
+          <button className={`lite-btn-icon ${showSearch ? 'active' : ''}`} onClick={() => setShowSearch(!showSearch)}>{'\u{1F50D}'}</button>
+          <div className="lite-btn-group">
+            <button className={`lite-btn lite-btn-sm ${viewMode === 'list' ? 'active' : ''}`} onClick={() => setViewMode('list')}>{'\u2630'}</button>
+            <button className={`lite-btn lite-btn-sm ${viewMode === 'grid' ? 'active' : ''}`} onClick={() => setViewMode('grid')}>{'\u25A6'}</button>
+          </div>
+        </div>
       </div>
 
       <div className="lite-breadcrumb">
@@ -538,29 +596,24 @@ function FileExplorer({ token, addToast, clearAuth }: {
           const fullPath = '/' + breadcrumbs.slice(0, i + 1).join('/');
           return (
             <React.Fragment key={fullPath}>
-              <span className="lite-breadcrumb-sep">/</span>
+              <span className="lite-breadcrumb-sep">{'\u203A'}</span>
               <button className="lite-breadcrumb-item" onClick={() => navigate(fullPath)}>{name}</button>
             </React.Fragment>
           );
         })}
+        {breadcrumbs.length > 0 && (
+          <span className="lite-toolbar-info" style={{ marginLeft: 'auto', background: 'var(--bg-secondary)' }}>
+            {currentPath}
+          </span>
+        )}
       </div>
 
       {showSearch && (
         <div className="lite-search-bar">
-          <input
-            className="lite-search-input"
-            placeholder="Search files..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            autoFocus
-          />
-          <div style={{ display: 'flex', gap: 4 }}>
-            {['All', 'Images', 'Videos', 'Archive', 'Folders', 'Documents'].map(cat => (
-              <button
-                key={cat}
-                className={`lite-btn lite-btn-sm ${category === cat ? 'lite-btn-primary' : ''}`}
-                onClick={() => setCategory(cat)}
-              >{cat}</button>
+          <input className="lite-search-input" placeholder="Search files by name..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} autoFocus />
+          <div className="lite-filter-chips">
+            {['All', 'Images', 'Videos', 'Documents', 'Archive', 'Folders'].map(cat => (
+              <button key={cat} className={`lite-chip ${category === cat ? 'active' : ''}`} onClick={() => setCategory(cat)}>{cat}</button>
             ))}
           </div>
         </div>
@@ -574,23 +627,30 @@ function FileExplorer({ token, addToast, clearAuth }: {
       >
         {isDragging && (
           <div className="lite-upload-overlay">
-            <div className="lite-upload-text">Drop files here to upload</div>
+            <div className="lite-upload-text">{'\u{1F4E5}'} Drop files to upload</div>
           </div>
         )}
         {uploadProgress > 0 && uploadProgress < 100 && (
-          <div className="lite-upload-progress">
-            <div className="lite-upload-progress-bar" style={{ width: `${uploadProgress}%` }} />
+          <div style={{ padding: '8px 0' }}>
+            <div className="lite-progress"><div className="lite-progress-bar" style={{ width: `${uploadProgress}%` }} /></div>
           </div>
         )}
         {loading ? (
-          <div className="lite-empty">
-            <div className="lite-empty-text">Loading...</div>
+          <div className="lite-files-area">
+            {[1,2,3,4,5,6,7,8].map(i => (
+              <div key={i} className="lite-skeleton-row">
+                <div className="lite-skeleton lite-skeleton-cell" style={{ width: 16, height: 16, borderRadius: 4 }} />
+                <div className="lite-skeleton lite-skeleton-cell" style={{ width: `${40 + i * 8}%` }} />
+                <div className="lite-skeleton lite-skeleton-cell" style={{ width: '60%' }} />
+                <div className="lite-skeleton lite-skeleton-cell" style={{ width: '70%' }} />
+              </div>
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="lite-empty">
-            <div className="lite-empty-icon">{'\u{1F4C2}'}</div>
-            <div className="lite-empty-text">This folder is empty</div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>Drop files or use the upload button</div>
+            <div className="lite-empty-icon">{searchQuery ? '\u{1F50D}' : '\u{1F4C2}'}</div>
+            <div className="lite-empty-text">{searchQuery ? 'No files match your search' : 'This folder is empty'}</div>
+            <div className="lite-empty-sub">{searchQuery ? 'Try a different search term or browse another folder.' : 'Drop files here or use the upload button to get started.'}</div>
           </div>
         ) : viewMode === 'list' ? (
           <div className="lite-file-list">
@@ -765,6 +825,7 @@ function PreviewModal({ path: filePath, name, isVideo, token, onClose }: { path:
 
   return (
     <div className="lite-preview-overlay" onClick={onClose}>
+      <button className="lite-preview-close" onClick={onClose}>{'\u2715'}</button>
       {isVideo ? (
         <video className="lite-preview-video" controls autoPlay src={blobUrl} onClick={e => e.stopPropagation()} />
       ) : (
@@ -837,92 +898,176 @@ function TextEditorModal({ path: filePath, name, token, addToast, onClose }: {
 
 function AdminPanel({ token, addToast }: { token: string; addToast: (type: 'success' | 'error' | 'info', msg: string) => void }) {
   const [tab, setTab] = useState<'users' | 'groups' | 'shares' | 'audit' | 'trash'>('users');
+  const [counts, setCounts] = useState<{ users: number; shares: number; trash: number; audit: number }>({ users: 0, shares: 0, trash: 0, audit: 0 });
+
+  const loadCounts = async () => {
+    try {
+      const res = await fetch(`${API}/api/users`, { headers: { Authorization: `Bearer ${token}` } });
+      const users = await res.json();
+      const uCount = users.success ? (users.data as unknown[]).length : 0;
+      const sRes = await fetch(`${API}/api/shares`, { headers: { Authorization: `Bearer ${token}` } });
+      const shares = await sRes.json();
+      const sCount = shares.success ? (shares.data as unknown[]).length : 0;
+      const tRes = await fetch(`${API}/api/trash`, { headers: { Authorization: `Bearer ${token}` } });
+      const trash = await tRes.json();
+      const tCount = trash.success ? (trash.data as unknown[]).length : 0;
+      const aRes = await fetch(`${API}/api/audit`, { headers: { Authorization: `Bearer ${token}` } });
+      const audit = await aRes.json();
+      const aCount = audit.success ? (audit.data as unknown[]).length : 0;
+      setCounts({ users: uCount, shares: sCount, trash: tCount, audit: aCount });
+    } catch { /* ignore */ }
+  };
+
+  useEffect(() => { loadCounts(); }, []);
+
   return (
     <div className="lite-admin-panel">
+      <div className="lite-admin-header">
+        <div className="lite-admin-title">Admin Console</div>
+        <div className="lite-admin-subtitle">Manage users, groups, shares, audit logs, and trash</div>
+        <div className="lite-stats-grid">
+          <div className="lite-stat-card">
+            <div className="lite-stat-card-header">
+              <span className="lite-stat-card-label">Total Users</span>
+              <span className="lite-stat-card-icon">{'\u{1F465}'}</span>
+            </div>
+            <div className="lite-stat-card-value">{counts.users}</div>
+            <div className="lite-stat-card-change">Registered accounts</div>
+          </div>
+          <div className="lite-stat-card">
+            <div className="lite-stat-card-header">
+              <span className="lite-stat-card-label">Active Shares</span>
+              <span className="lite-stat-card-icon">{'\u{1F517}'}</span>
+            </div>
+            <div className="lite-stat-card-value">{counts.shares}</div>
+            <div className="lite-stat-card-change">Shared file links</div>
+          </div>
+          <div className="lite-stat-card">
+            <div className="lite-stat-card-header">
+              <span className="lite-stat-card-label">Trash Items</span>
+              <span className="lite-stat-card-icon">{'\u{1F5D1}'}</span>
+            </div>
+            <div className="lite-stat-card-value">{counts.trash}</div>
+            <div className="lite-stat-card-change">Pending cleanup</div>
+          </div>
+          <div className="lite-stat-card">
+            <div className="lite-stat-card-header">
+              <span className="lite-stat-card-label">Audit Entries</span>
+              <span className="lite-stat-card-icon">{'\u{1F4CB}'}</span>
+            </div>
+            <div className="lite-stat-card-value">{counts.audit}</div>
+            <div className="lite-stat-card-change">Activity records</div>
+          </div>
+        </div>
+      </div>
       <div className="lite-admin-tabs">
         {(['users', 'groups', 'shares', 'audit', 'trash'] as const).map(t => (
           <button key={t} className={`lite-admin-tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
             {t.charAt(0).toUpperCase() + t.slice(1)}
+            <span className="lite-admin-tab-count">
+              {t === 'users' ? counts.users : t === 'shares' ? counts.shares : t === 'trash' ? counts.trash : t === 'audit' ? counts.audit : '0'}
+            </span>
           </button>
         ))}
       </div>
       <div className="lite-admin-content">
-        {tab === 'users' && <UsersTab token={token} addToast={addToast} />}
-        {tab === 'groups' && <GroupsTab token={token} addToast={addToast} />}
-        {tab === 'shares' && <SharesTab token={token} addToast={addToast} />}
-        {tab === 'audit' && <AuditTab token={token} addToast={addToast} />}
-        {tab === 'trash' && <TrashTab token={token} addToast={addToast} />}
+        {tab === 'users' && <UsersTab token={token} addToast={addToast} onUpdate={loadCounts} />}
+        {tab === 'groups' && <GroupsTab token={token} addToast={addToast} onUpdate={loadCounts} />}
+        {tab === 'shares' && <SharesTab token={token} addToast={addToast} onUpdate={loadCounts} />}
+        {tab === 'audit' && <AuditTab token={token} addToast={addToast} onUpdate={loadCounts} />}
+        {tab === 'trash' && <TrashTab token={token} addToast={addToast} onUpdate={loadCounts} />}
       </div>
     </div>
   );
 }
 
-function UsersTab({ token, addToast }: { token: string; addToast: (type: 'success' | 'error' | 'info', msg: string) => void }) {
+function UsersTab({ token, addToast, onUpdate }: { token: string; addToast: (type: 'success' | 'error' | 'info', msg: string) => void; onUpdate: () => void }) {
   const [users, setUsers] = useState<User[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [showPassword, setShowPassword] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = async () => {
-    const res = await fetch(`${API}/api/users`, { headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) setUsers(json.data as User[]);
+    setLoading(true);
+    try {
+      const res = await fetch(`${API}/api/users`, { headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) setUsers(json.data as User[]);
+    } catch { /* ignore */ } finally { setLoading(false); }
   };
 
   useEffect(() => { load(); }, []);
 
   const createUser = async (username: string, email: string, password: string, role: string) => {
-    const res = await fetch(`${API}/api/users`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ username, email, password, role }),
-    });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'User created'); load(); setShowCreate(false); }
-    else addToast('error', json.error?.message || 'Failed');
+    try {
+      const res = await fetch(`${API}/api/users`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ username, email, password, role }),
+      });
+      const json = await res.json();
+      if (json.success) { addToast('success', 'User "' + username + '" created'); load(); onUpdate(); setShowCreate(false); }
+      else addToast('error', json.error?.message || 'Failed to create user');
+    } catch { addToast('error', 'Network error'); }
   };
 
-  const deleteUser = async (id: string) => {
-    const res = await fetch(`${API}/api/users/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'User deleted'); load(); }
-    else addToast('error', json.error?.message || 'Failed');
+  const deleteUser = async (id: string, name: string) => {
+    if (!confirm('Delete user "' + name + '"? This cannot be undone.')) return;
+    try {
+      const res = await fetch(`${API}/api/users/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) { addToast('success', 'User deleted'); load(); onUpdate(); }
+      else addToast('error', json.error?.message || 'Failed to delete');
+    } catch { addToast('error', 'Network error'); }
   };
 
   const changePassword = async (id: string, password: string) => {
-    const res = await fetch(`${API}/api/users/${id}/password`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ password }),
-    });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'Password changed'); setShowPassword(null); }
-    else addToast('error', json.error?.message || 'Failed');
+    try {
+      const res = await fetch(`${API}/api/users/${id}/password`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ password }),
+      });
+      const json = await res.json();
+      if (json.success) { addToast('success', 'Password updated'); setShowPassword(null); }
+      else addToast('error', json.error?.message || 'Failed to change password');
+    } catch { addToast('error', 'Network error'); }
   };
 
+  if (loading) {
+    return <div className="lite-admin-card"><div className="lite-admin-card-body" style={{ padding: 20 }}>
+      {[1,2,3,4].map(i => <div key={i} className="lite-skeleton" style={{ height: 40, marginBottom: 8 }} />)}
+    </div></div>;
+  }
+
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <h3 style={{ fontSize: 16, fontWeight: 600 }}>Users ({users.length})</h3>
+    <div className="lite-admin-card">
+      <div className="lite-admin-card-header">
+        <span className="lite-admin-card-title">{'\u{1F465}'} Users ({users.length})</span>
         <button className="lite-btn lite-btn-primary lite-btn-sm" onClick={() => setShowCreate(true)}>+ Add User</button>
       </div>
-      <table className="lite-table">
-        <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Actions</th></tr></thead>
-        <tbody>
-          {users.map(u => (
-            <tr key={u.id}>
-              <td>{u.username}</td>
-              <td>{u.email || '--'}</td>
-              <td><span className={`lite-nav-tab ${u.role === 'admin' ? 'active' : ''}`} style={{ fontSize: 11, padding: '2px 8px' }}>{u.role}</span></td>
-              <td>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  <button className="lite-btn lite-btn-sm" onClick={() => setShowPassword(u.id)}>Password</button>
-                  <button className="lite-btn lite-btn-sm lite-btn-danger" onClick={() => deleteUser(u.id)}>Delete</button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="lite-admin-card-body">
+        {users.length === 0 ? (
+          <div className="lite-table-empty">No users found. Create your first user.</div>
+        ) : (
+          <table className="lite-table">
+            <thead><tr><th>Username</th><th>Email</th><th>Role</th><th style={{ width: 160 }}>Actions</th></tr></thead>
+            <tbody>
+              {users.map(u => (
+                <tr key={u.id}>
+                  <td><strong>{u.username}</strong></td>
+                  <td style={{ color: 'var(--text-secondary)' }}>{u.email || '\u2014'}</td>
+                  <td><span className={`lite-badge ${u.role === 'admin' ? 'lite-badge-admin' : u.role === 'guest' ? 'lite-badge-guest' : 'lite-badge-user'}`}>{u.role}</span></td>
+                  <td>
+                    <div className="lite-actions">
+                      <button className="lite-btn lite-btn-sm" onClick={() => setShowPassword(u.id)}>Password</button>
+                      <button className="lite-btn lite-btn-sm lite-btn-danger" onClick={() => deleteUser(u.id, u.username)}>Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
       {showCreate && <CreateUserModal onConfirm={createUser} onCancel={() => setShowCreate(false)} />}
       {showPassword && <ChangePasswordModal onConfirm={(pw) => changePassword(showPassword, pw)} onCancel={() => setShowPassword(null)} />}
     </div>
@@ -971,96 +1116,131 @@ function ChangePasswordModal({ onConfirm, onCancel }: { onConfirm: (pw: string) 
   );
 }
 
-function GroupsTab({ token, addToast }: { token: string; addToast: (type: 'success' | 'error' | 'info', msg: string) => void }) {
+function GroupsTab({ token, addToast, onUpdate }: { token: string; addToast: (type: 'success' | 'error' | 'info', msg: string) => void; onUpdate: () => void }) {
   const [groups, setGroups] = useState<Array<{ id: string; name: string; description?: string; created_at: string }>>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   const [members, setMembers] = useState<Array<{ user_id: string; username: string; role: string }>>([]);
+  const [loading, setLoading] = useState(true);
 
   const load = async () => {
-    const res = await fetch(`${API}/api/groups`, { headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) setGroups(json.data);
+    setLoading(true);
+    try {
+      const res = await fetch(`${API}/api/groups`, { headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) setGroups(json.data);
+    } finally { setLoading(false); }
   };
 
   const loadMembers = async (id: string) => {
-    const res = await fetch(`${API}/api/groups/${id}/members`, { headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) setMembers(json.data);
+    try {
+      const res = await fetch(`${API}/api/groups/${id}/members`, { headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) setMembers(json.data);
+    } catch { addToast('error', 'Network error'); }
   };
 
   useEffect(() => { load(); }, []);
 
   const createGroup = async (name: string, desc: string) => {
-    const res = await fetch(`${API}/api/groups`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ name, description: desc }),
-    });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'Group created'); load(); setShowCreate(false); }
-    else addToast('error', json.error?.message || 'Failed');
+    try {
+      const res = await fetch(`${API}/api/groups`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ name, description: desc }),
+      });
+      const json = await res.json();
+      if (json.success) { addToast('success', 'Group "' + name + '" created'); load(); onUpdate(); setShowCreate(false); }
+      else addToast('error', json.error?.message || 'Failed');
+    } catch { addToast('error', 'Network error'); }
   };
 
-  const deleteGroup = async (id: string) => {
-    const res = await fetch(`${API}/api/groups/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'Group deleted'); load(); }
-    else addToast('error', json.error?.message || 'Failed');
+  const deleteGroup = async (id: string, name: string) => {
+    if (!confirm('Delete group "' + name + '"?')) return;
+    try {
+      const res = await fetch(`${API}/api/groups/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) { addToast('success', 'Group deleted'); load(); onUpdate(); if (selectedGroup === id) setSelectedGroup(null); }
+      else addToast('error', json.error?.message || 'Failed');
+    } catch { addToast('error', 'Network error'); }
   };
 
   const addMember = async (groupId: string, userId: string) => {
-    const res = await fetch(`${API}/api/groups/${groupId}/members`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ user_id: userId }),
-    });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'Member added'); loadMembers(groupId); }
-    else addToast('error', json.error?.message || 'Failed');
+    try {
+      const res = await fetch(`${API}/api/groups/${groupId}/members`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ user_id: userId }),
+      });
+      const json = await res.json();
+      if (json.success) { addToast('success', 'Member added'); loadMembers(groupId); }
+      else addToast('error', json.error?.message || 'Failed');
+    } catch { addToast('error', 'Network error'); }
   };
 
-  const removeMember = async (groupId: string, userId: string) => {
-    const res = await fetch(`${API}/api/groups/${groupId}/members/${userId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'Member removed'); loadMembers(groupId); }
-    else addToast('error', json.error?.message || 'Failed');
+  const removeMember = async (groupId: string, userId: string, name: string) => {
+    try {
+      const res = await fetch(`${API}/api/groups/${groupId}/members/${userId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) { addToast('success', name + ' removed'); loadMembers(groupId); }
+      else addToast('error', json.error?.message || 'Failed');
+    } catch { addToast('error', 'Network error'); }
   };
+
+  if (loading) {
+    return <div className="lite-admin-card"><div className="lite-admin-card-body" style={{ padding: 20 }}>
+      {[1,2,3].map(i => <div key={i} className="lite-skeleton" style={{ height: 40, marginBottom: 8 }} />)}
+    </div></div>;
+  }
 
   return (
-    <div style={{ display: 'flex', gap: 24 }}>
-      <div style={{ flex: 1 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-          <h3 style={{ fontSize: 16, fontWeight: 600 }}>Groups</h3>
+    <div style={{ display: 'grid', gridTemplateColumns: selectedGroup ? '1fr 1fr' : '1fr', gap: 16 }}>
+      <div className="lite-admin-card">
+        <div className="lite-admin-card-header">
+          <span className="lite-admin-card-title">{'\u{1F465}'} Groups ({groups.length})</span>
           <button className="lite-btn lite-btn-primary lite-btn-sm" onClick={() => setShowCreate(true)}>+ Add Group</button>
         </div>
-        <table className="lite-table">
-          <thead><tr><th>Name</th><th>Description</th><th>Actions</th></tr></thead>
-          <tbody>
-            {groups.map(g => (
-              <tr key={g.id}>
-                <td><button style={{ border: 'none', background: 'none', color: 'var(--primary)', cursor: 'pointer' }} onClick={() => { setSelectedGroup(g.id); loadMembers(g.id); }}>{g.name}</button></td>
-                <td>{g.description || '--'}</td>
-                <td><button className="lite-btn lite-btn-sm lite-btn-danger" onClick={() => deleteGroup(g.id)}>Delete</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="lite-admin-card-body">
+          {groups.length === 0 ? (
+            <div className="lite-table-empty">No groups created yet.</div>
+          ) : (
+            <table className="lite-table">
+              <thead><tr><th>Name</th><th>Description</th><th style={{ width: 100 }}>Actions</th></tr></thead>
+              <tbody>
+                {groups.map(g => (
+                  <tr key={g.id}>
+                    <td><button style={{ border: 'none', background: 'none', color: 'var(--primary)', cursor: 'pointer', fontWeight: 600 }} onClick={() => { setSelectedGroup(g.id); loadMembers(g.id); }}>{g.name}</button></td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{g.description || '\u2014'}</td>
+                    <td><button className="lite-btn lite-btn-sm lite-btn-danger" onClick={() => deleteGroup(g.id, g.name)}>Delete</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       </div>
       {selectedGroup && (
-        <div style={{ flex: 1 }}>
-          <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 16 }}>Members</h3>
-          <AddMemberModal groupId={selectedGroup} onConfirm={addMember} />
-          <table className="lite-table" style={{ marginTop: 12 }}>
-            <thead><tr><th>Username</th><th>Role</th><th>Actions</th></tr></thead>
-            <tbody>
-              {members.map(m => (
-                <tr key={m.user_id}>
-                  <td>{m.username}</td>
-                  <td>{m.role}</td>
-                  <td><button className="lite-btn lite-btn-sm lite-btn-danger" onClick={() => removeMember(selectedGroup, m.user_id)}>Remove</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="lite-admin-card">
+          <div className="lite-admin-card-header">
+            <span className="lite-admin-card-title">{'\u{1F465}'} Members</span>
+            <AddMemberModal groupId={selectedGroup} onConfirm={addMember} />
+          </div>
+          <div className="lite-admin-card-body">
+            {members.length === 0 ? (
+              <div className="lite-table-empty">No members in this group.</div>
+            ) : (
+              <table className="lite-table">
+                <thead><tr><th>Username</th><th>Role</th><th style={{ width: 100 }}>Actions</th></tr></thead>
+                <tbody>
+                  {members.map(m => (
+                    <tr key={m.user_id}>
+                      <td><strong>{m.username}</strong></td>
+                      <td><span className={`lite-badge ${m.role === 'admin' ? 'lite-badge-admin' : 'lite-badge-user'}`}>{m.role}</span></td>
+                      <td><button className="lite-btn lite-btn-sm lite-btn-danger" onClick={() => removeMember(selectedGroup, m.user_id, m.username)}>Remove</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
         </div>
       )}
       {showCreate && (
@@ -1102,146 +1282,228 @@ function AddMemberModal({ groupId, onConfirm }: { groupId: string; onConfirm: (g
   );
 }
 
-function SharesTab({ token, addToast }: { token: string; addToast: (type: 'success' | 'error' | 'info', msg: string) => void }) {
+function SharesTab({ token, addToast, onUpdate }: { token: string; addToast: (type: 'success' | 'error' | 'info', msg: string) => void; onUpdate: () => void }) {
   const [shares, setShares] = useState<Array<{ id: string; virtual_path: string; token: string; password: string | null; expires_at: string | null; max_downloads: number | null; download_count: number; created_by: string; created_at: string }>>([]);
+  const [loading, setLoading] = useState(true);
 
   const load = async () => {
-    const res = await fetch(`${API}/api/shares`, { headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) setShares(json.data);
+    setLoading(true);
+    try {
+      const res = await fetch(`${API}/api/shares`, { headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) setShares(json.data);
+    } finally { setLoading(false); }
   };
 
   useEffect(() => { load(); }, []);
 
-  const deleteShare = async (id: string) => {
-    const res = await fetch(`${API}/api/shares/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'Share deleted'); load(); }
-    else addToast('error', json.error?.message || 'Failed');
+  const deleteShare = async (id: string, path: string) => {
+    if (!confirm('Delete share for "' + path + '"?')) return;
+    try {
+      const res = await fetch(`${API}/api/shares/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) { addToast('success', 'Share deleted'); load(); onUpdate(); }
+      else addToast('error', json.error?.message || 'Failed');
+    } catch { addToast('error', 'Network error'); }
   };
 
+  const copyLink = (shareToken: string) => {
+    const url = `${window.location.origin}/api/public/shares/${shareToken}/download`;
+    navigator.clipboard.writeText(url).then(() => addToast('success', 'Link copied!'));
+  };
+
+  if (loading) {
+    return <div className="lite-admin-card"><div className="lite-admin-card-body" style={{ padding: 20 }}>
+      {[1,2,3].map(i => <div key={i} className="lite-skeleton" style={{ height: 40, marginBottom: 8 }} />)}
+    </div></div>;
+  }
+
   return (
-    <div>
-      <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 16 }}>Shares ({shares.length})</h3>
-      <table className="lite-table">
-        <thead><tr><th>Path</th><th>Token</th><th>Password</th><th>Downloads</th><th>Expires</th><th>Max DL</th><th>Actions</th></tr></thead>
-        <tbody>
-          {shares.map(s => (
-            <tr key={s.id}>
-              <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.virtual_path}</td>
-              <td style={{ fontFamily: 'monospace', fontSize: 11 }}>{s.token.slice(0, 8)}...</td>
-              <td>{s.password ? 'Yes' : 'No'}</td>
-              <td>{s.download_count}</td>
-              <td>{s.expires_at ? new Date(s.expires_at).toLocaleDateString() : 'Never'}</td>
-              <td>{s.max_downloads ?? 'Unlimited'}</td>
-              <td><button className="lite-btn lite-btn-sm lite-btn-danger" onClick={() => deleteShare(s.id)}>Delete</button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="lite-admin-card">
+      <div className="lite-admin-card-header">
+        <span className="lite-admin-card-title">{'\u{1F517}'} Active Shares ({shares.length})</span>
+      </div>
+      <div className="lite-admin-card-body">
+        {shares.length === 0 ? (
+          <div className="lite-table-empty">No active shares. Share files from the file explorer.</div>
+        ) : (
+          <table className="lite-table">
+            <thead><tr><th>Path</th><th>Token</th><th>Protected</th><th>Downloads</th><th>Expires</th><th>Max DL</th><th style={{ width: 140 }}>Actions</th></tr></thead>
+            <tbody>
+              {shares.map(s => (
+                <tr key={s.id}>
+                  <td style={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s.virtual_path}>{s.virtual_path}</td>
+                  <td><code style={{ fontSize: 11, background: 'var(--bg-secondary)', padding: '2px 6px', borderRadius: 4 }}>{s.token.slice(0, 10)}...</code></td>
+                  <td>{s.password ? <span className="lite-badge lite-badge-warning">Protected</span> : <span className="lite-badge lite-badge-success">Public</span>}</td>
+                  <td><strong>{s.download_count}</strong>{s.max_downloads ? ` / ${s.max_downloads}` : ''}</td>
+                  <td style={{ fontSize: 12 }}>{s.expires_at ? new Date(s.expires_at).toLocaleDateString() : <span className="lite-badge lite-badge-info">Never</span>}</td>
+                  <td>{s.max_downloads ?? '\u221E'}</td>
+                  <td>
+                    <div className="lite-actions">
+                      <button className="lite-btn lite-btn-sm" onClick={() => copyLink(s.token)}>Copy</button>
+                      <button className="lite-btn lite-btn-sm lite-btn-danger" onClick={() => deleteShare(s.id, s.virtual_path)}>Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }
 
-function AuditTab({ token, addToast }: { token: string; addToast: (type: 'success' | 'error' | 'info', msg: string) => void }) {
-  const [logs, setLogs] = useState<Array<{ id: string; user_id: string | null; action: string; resource: string | null; created_at: string }>>([]);
+function AuditTab({ token, addToast, onUpdate }: { token: string; addToast: (type: 'success' | 'error' | 'info', msg: string) => void; onUpdate: () => void }) {
+  const [logs, setLogs] = useState<Array<{ id: string; user_id: string | null; action: string; resource: string | null; created_at: string; ip_address: string | null }>>([]);
+  const [loading, setLoading] = useState(true);
 
   const load = async () => {
-    const res = await fetch(`${API}/api/audit`, { headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) setLogs(json.data);
+    setLoading(true);
+    try {
+      const res = await fetch(`${API}/api/audit`, { headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) setLogs(json.data);
+    } finally { setLoading(false); }
   };
 
   useEffect(() => { load(); }, []);
 
   const clear = async () => {
-    const res = await fetch(`${API}/api/audit`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'Audit logs cleared'); load(); }
-    else addToast('error', json.error?.message || 'Failed');
+    if (!confirm('Clear all audit logs? This cannot be undone.')) return;
+    try {
+      const res = await fetch(`${API}/api/audit`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) { addToast('success', 'Audit logs cleared'); load(); onUpdate(); }
+      else addToast('error', json.error?.message || 'Failed');
+    } catch { addToast('error', 'Network error'); }
   };
 
+  if (loading) {
+    return <div className="lite-admin-card"><div className="lite-admin-card-body" style={{ padding: 20 }}>
+      {[1,2,3,4,5].map(i => <div key={i} className="lite-skeleton" style={{ height: 36, marginBottom: 6 }} />)}
+    </div></div>;
+  }
+
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <h3 style={{ fontSize: 16, fontWeight: 600 }}>Audit Logs ({logs.length})</h3>
-        <button className="lite-btn lite-btn-sm lite-btn-danger" onClick={clear}>Clear All</button>
+    <div className="lite-admin-card">
+      <div className="lite-admin-card-header">
+        <span className="lite-admin-card-title">{'\u{1F4CB}'} Audit Logs ({logs.length})</span>
+        <button className="lite-btn lite-btn-sm lite-btn-danger" onClick={clear} disabled={logs.length === 0}>Clear All</button>
       </div>
-      <table className="lite-table">
-        <thead><tr><th>Action</th><th>User ID</th><th>Resource</th><th>Date</th></tr></thead>
-        <tbody>
-          {logs.map(l => (
-            <tr key={l.id}>
-              <td><span className="lite-nav-tab" style={{ fontSize: 11, padding: '2px 8px' }}>{l.action}</span></td>
-              <td>{l.user_id || 'anonymous'}</td>
-              <td>{l.resource || '--'}</td>
-              <td>{formatDate(l.created_at)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="lite-admin-card-body">
+        {logs.length === 0 ? (
+          <div className="lite-table-empty">No audit logs recorded yet.</div>
+        ) : (
+          <table className="lite-table">
+            <thead><tr><th>Action</th><th>User</th><th>Resource</th><th>IP</th><th>Date</th></tr></thead>
+            <tbody>
+              {logs.map(l => (
+                <tr key={l.id}>
+                  <td>
+                    <span className={`lite-badge ${l.action === 'login' ? 'lite-badge-success' : l.action === 'delete' ? 'lite-badge-danger' : l.action === 'upload' ? 'lite-badge-primary' : l.action === 'admin_action' ? 'lite-badge-warning' : 'lite-badge-info'}`}>
+                      {l.action}
+                    </span>
+                  </td>
+                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>{l.user_id ? l.user_id.slice(0, 8) : 'anonymous'}</td>
+                  <td style={{ color: 'var(--text-secondary)', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.resource || '\u2014'}</td>
+                  <td style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{l.ip_address || '\u2014'}</td>
+                  <td style={{ fontSize: 12 }}>{formatDate(l.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }
 
-function TrashTab({ token, addToast }: { token: string; addToast: (type: 'success' | 'error' | 'info', msg: string) => void }) {
+function TrashTab({ token, addToast, onUpdate }: { token: string; addToast: (type: 'success' | 'error' | 'info', msg: string) => void; onUpdate: () => void }) {
   const [items, setItems] = useState<Array<{ id: string; original_path: string; deleted_at: string }>>([]);
+  const [loading, setLoading] = useState(true);
 
   const load = async () => {
-    const res = await fetch(`${API}/api/trash`, { headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) setItems(json.data);
+    setLoading(true);
+    try {
+      const res = await fetch(`${API}/api/trash`, { headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) setItems(json.data);
+    } finally { setLoading(false); }
   };
 
   useEffect(() => { load(); }, []);
 
-  const restore = async (id: string) => {
-    const res = await fetch(`${API}/api/trash/restore`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ id }),
-    });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'Restored'); load(); }
-    else addToast('error', json.error?.message || 'Failed');
+  const restore = async (id: string, path: string) => {
+    try {
+      const res = await fetch(`${API}/api/trash/restore`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ id }),
+      });
+      const json = await res.json();
+      if (json.success) { addToast('success', '"' + path + '" restored'); load(); onUpdate(); }
+      else addToast('error', json.error?.message || 'Failed');
+    } catch { addToast('error', 'Network error'); }
   };
 
-  const permanentDelete = async (id: string) => {
-    const res = await fetch(`${API}/api/trash/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'Permanently deleted'); load(); }
-    else addToast('error', json.error?.message || 'Failed');
+  const permanentDelete = async (id: string, path: string) => {
+    if (!confirm('Permanently delete "' + path + '"? This cannot be undone.')) return;
+    try {
+      const res = await fetch(`${API}/api/trash/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) { addToast('success', 'Permanently deleted'); load(); onUpdate(); }
+      else addToast('error', json.error?.message || 'Failed');
+    } catch { addToast('error', 'Network error'); }
   };
 
   const emptyTrash = async () => {
-    const res = await fetch(`${API}/api/trash`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    const json = await res.json();
-    if (json.success) { addToast('success', 'Trash emptied'); load(); }
-    else addToast('error', json.error?.message || 'Failed');
+    if (!confirm('Empty all trash? This permanently deletes all items and cannot be undone.')) return;
+    try {
+      const res = await fetch(`${API}/api/trash`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const json = await res.json();
+      if (json.success) { addToast('success', 'Trash emptied'); load(); onUpdate(); }
+      else addToast('error', json.error?.message || 'Failed');
+    } catch { addToast('error', 'Network error'); }
   };
 
+  if (loading) {
+    return <div className="lite-admin-card"><div className="lite-admin-card-body" style={{ padding: 20 }}>
+      {[1,2,3].map(i => <div key={i} className="lite-skeleton" style={{ height: 40, marginBottom: 8 }} />)}
+    </div></div>;
+  }
+
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <h3 style={{ fontSize: 16, fontWeight: 600 }}>Trash ({items.length})</h3>
-        <button className="lite-btn lite-btn-sm lite-btn-danger" onClick={emptyTrash}>Empty Trash</button>
+    <div className="lite-admin-card">
+      <div className="lite-admin-card-header">
+        <span className="lite-admin-card-title">{'\u{1F5D1}'} Trash ({items.length})</span>
+        <button className="lite-btn lite-btn-sm lite-btn-danger" onClick={emptyTrash} disabled={items.length === 0}>{'\u{1F5D1}'} Empty Trash</button>
       </div>
-      <table className="lite-table">
-        <thead><tr><th>Original Path</th><th>Deleted</th><th>Actions</th></tr></thead>
-        <tbody>
-          {items.map(i => (
-            <tr key={i.id}>
-              <td style={{ maxWidth: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.original_path}</td>
-              <td>{formatDate(i.deleted_at)}</td>
-              <td>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  <button className="lite-btn lite-btn-sm" onClick={() => restore(i.id)}>Restore</button>
-                  <button className="lite-btn lite-btn-sm lite-btn-danger" onClick={() => permanentDelete(i.id)}>Delete</button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="lite-admin-card-body">
+        {items.length === 0 ? (
+          <div className="lite-table-empty">
+            <div style={{ fontSize: 40, marginBottom: 8, opacity: 0.3 }}>{'\u{1F5D1}'}</div>
+            <div>Trash is empty</div>
+          </div>
+        ) : (
+          <table className="lite-table">
+            <thead><tr><th>Original Path</th><th>Deleted</th><th style={{ width: 180 }}>Actions</th></tr></thead>
+            <tbody>
+              {items.map(i => (
+                <tr key={i.id}>
+                  <td style={{ maxWidth: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={i.original_path}>{i.original_path}</td>
+                  <td style={{ fontSize: 12 }}>{formatDate(i.deleted_at)}</td>
+                  <td>
+                    <div className="lite-actions">
+                      <button className="lite-btn lite-btn-sm lite-btn-success" onClick={() => restore(i.id, i.original_path)}>Restore</button>
+                      <button className="lite-btn lite-btn-sm lite-btn-danger" onClick={() => permanentDelete(i.id, i.original_path)}>Delete Forever</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }

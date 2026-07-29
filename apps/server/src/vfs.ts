@@ -37,16 +37,16 @@ export class VirtualFileSystem {
     }];
   }
 
-  private getMount(virtualPath: string): { mount: Mount; driver: LocalStorageDriver; relativePath: string } {
+  public getMount(virtualPath: string): { mount: Mount; driver: LocalStorageDriver; relativePath: string } {
     const sorted = [...this.mounts].sort(
       (a, b) => b.base_path.length - a.base_path.length,
     );
     for (const mount of sorted) {
-      if (virtualPath === '/' || virtualPath.startsWith('/')) {
+      if (virtualPath.startsWith(mount.base_path) || mount.base_path === '/') {
         return {
           mount,
           driver: this.drivers.get(mount.id)!,
-          relativePath: virtualPath.replace(/^\//, ''),
+          relativePath: virtualPath.replace(mount.base_path, '').replace(/^\//, '') || '.',
         };
       }
     }
@@ -157,8 +157,9 @@ export class VirtualFileSystem {
 
   async search(virtualPath: string, query: string): Promise<VfsEntry[]> {
     const results: VfsEntry[] = [];
+    const visited = new Set<string>();
     const lowerQuery = query.toLowerCase();
-    await this.searchRecursive(virtualPath, lowerQuery, results);
+    await this.searchRecursive(virtualPath, lowerQuery, results, visited, 0);
     return results;
   }
 
@@ -166,14 +167,18 @@ export class VirtualFileSystem {
     virtualPath: string,
     query: string,
     results: VfsEntry[],
+    visited: Set<string>,
+    depth: number,
   ): Promise<void> {
+    if (depth > 20 || visited.has(virtualPath)) return;
+    visited.add(virtualPath);
     const entries = await this.list(virtualPath);
     for (const entry of entries) {
       if (entry.name.toLowerCase().includes(query)) {
         results.push(entry);
       }
       if (entry.type === 'directory') {
-        await this.searchRecursive(entry.virtual_path, query, results);
+        await this.searchRecursive(entry.virtual_path, query, results, visited, depth + 1);
       }
     }
   }

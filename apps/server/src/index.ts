@@ -88,6 +88,8 @@ async function main(): Promise<void> {
     routePrefix: '/docs',
   });
 
+  await registerApiRoutes(app, auth, core, vfs, dataDir);
+
   const webDist = path.join(__dirname, '..', '..', 'web', 'dist');
   if (fs.existsSync(webDist)) {
     await app.register(fastifyStatic, {
@@ -99,8 +101,6 @@ async function main(): Promise<void> {
       reply.sendFile('index.html');
     });
   }
-
-  await registerApiRoutes(app, auth, core, vfs, dataDir);
 
   try {
     await app.listen({ host: config.host, port: config.port });
